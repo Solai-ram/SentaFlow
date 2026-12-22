@@ -15,9 +15,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "react-hook-form": "^7.71.2"
+    "react-hook-form": "^7.93.0"
   },
   "devDependencies": {
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }
