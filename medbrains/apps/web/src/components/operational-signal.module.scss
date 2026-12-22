@@ -1,0 +1,119 @@
+.signal {
+  --signal-color: var(--mb-indicator-neutral);
+  --signal-fill: color-mix(in srgb, var(--signal-color), transparent 88%);
+  --signal-border: color-mix(in srgb, var(--signal-color), transparent 60%);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 3px 8px 3px 5px;
+  border: 1px solid var(--signal-border);
+  border-radius: 2px;
+  background: var(--signal-fill);
+  color: var(--signal-color);
+  // A status is never cut short: "Occu… Active…" told a ward nothing. Long
+  // labels wrap inside the chip instead.
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.signal[data-size="xs"] {
+  min-height: 20px;
+  gap: 5px;
+  padding: 2px 7px 2px 4px;
+}
+
+// The indicator hue is fixed across schemes, which is right for the marker
+// and border but too dark to read as text on a dark surface (red on the
+// tinted chip measured 3.16:1). The figure takes the scheme's own status
+// text colour instead.
+.signal[data-tone="active"] {
+  --signal-color: var(--mb-indicator-info);
+  --signal-text: var(--mb-info-fg);
+}
+
+.signal[data-tone="blocked"] {
+  --signal-color: var(--mb-indicator-warning);
+  --signal-text: var(--mb-warning-fg);
+}
+
+.signal[data-tone="complete"],
+.signal[data-tone="ready"] {
+  --signal-color: var(--mb-indicator-success);
+  --signal-text: var(--mb-success-fg);
+}
+
+.signal[data-tone="risk"] {
+  --signal-color: var(--mb-indicator-danger);
+  --signal-text: var(--mb-danger-fg);
+}
+
+.marker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  border-radius: 9999px;
+  background: color-mix(in srgb, currentColor, transparent 82%);
+}
+
+.signal[data-size="xs"] .marker {
+  width: 18px;
+  height: 18px;
+}
+
+.signal[data-shape="diamond"] .marker {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.signal[data-shape="diamond"] .icon {
+  transform: rotate(-45deg);
+}
+
+.signal[data-shape="token"] .marker {
+  border-radius: 0;
+}
+
+.signal[data-shape="bed"] .marker {
+  width: 24px;
+  height: 18px;
+  border-radius: 0;
+}
+
+.signal[data-shape="bed"] .marker::before {
+  position: absolute;
+  left: 2px;
+  width: 4px;
+  height: 6px;
+  border-radius: 0;
+  background: currentColor;
+  content: "";
+}
+
+.icon {
+  color: currentColor;
+}
+
+.value,
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--mb-text-body);
+  font-weight: 700;
+  line-height: var(--mb-line-height-caption);
+}
+
+.value {
+  color: var(--signal-text, var(--mb-text-body));
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: var(--mantine-font-size-xs);
+}

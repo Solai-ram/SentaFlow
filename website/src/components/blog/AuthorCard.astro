@@ -1,0 +1,111 @@
+---
+import { Image } from "astro:assets";
+import type { Author } from "../../lib/blog";
+import Icon from "./Icon.astro";
+
+interface Props {
+  author: Author;
+}
+const { author } = Astro.props;
+const { name, role, credentials, bio, photo, type } = author.data;
+---
+
+<aside class="author" aria-label="About the author">
+  {photo ? (
+    <Image src={photo} alt="" width={96} height={96} fit="cover" class="pic" />
+  ) : (
+    <span class="pic mark" aria-hidden="true">
+      <Icon name={type === "Organization" ? "building-community" : "rosette-discount-check"} size={26} />
+    </span>
+  )}
+  <div class="copy">
+    <p class="label">Written by</p>
+    <p class="name"><a href={`/blog/author/${author.id}`}>{name}</a></p>
+    <p class="role">{role}{credentials && `, ${credentials}`}</p>
+    <p class="bio">{bio}</p>
+  </div>
+</aside>
+
+<style lang="scss">
+  @use "../../styles/mixins" as *;
+
+  .author {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    margin-top: 28px;
+    padding: 22px 24px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+
+  .author :global(.pic) {
+    flex: none;
+    width: 56px;
+    height: 56px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    object-fit: cover;
+  }
+
+  .mark {
+    display: grid;
+    place-items: center;
+    background: var(--bg-raised);
+    color: var(--link);
+  }
+
+  .copy {
+    min-width: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .label {
+    font: 600 .7rem var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin-top: 3px;
+    color: var(--text);
+
+    a {
+      text-decoration: none;
+      color: inherit;
+
+      &:hover {
+        color: var(--link);
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .role {
+    color: var(--link);
+    font-family: var(--mono);
+    font-size: .78rem;
+    margin-top: 2px;
+  }
+
+  .bio {
+    margin-top: 10px;
+    color: var(--text-2);
+    font-size: .95rem;
+    line-height: 1.55;
+  }
+
+  @include below(sm) {
+    .author {
+      flex-direction: column;
+      gap: 14px;
+    }
+  }
+</style>

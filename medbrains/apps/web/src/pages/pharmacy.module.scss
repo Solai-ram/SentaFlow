@@ -1,0 +1,21 @@
+.medicationCard {
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md, 8px);
+  background: var(--mb-card-bg);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.rxEstimateCard {
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md, 8px);
+  background: var(--mb-card-bg);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.billingSummaryBand {
+  padding: 8px 12px;
+  border-radius: var(--mantine-radius-sm, 6px);
+  background: var(--mb-bg-subtle);
+  border: 1px solid var(--mb-border-subtle);
+  color: var(--mb-text-primary);
+}

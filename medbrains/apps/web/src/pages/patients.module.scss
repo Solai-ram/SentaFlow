@@ -1,0 +1,78 @@
+.patientDirectory,
+.registrationWorkspace {
+  gap: var(--mantine-spacing-md);
+}
+
+.directoryCommandBar,
+.registrationCommandBar {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + var(--mantine-spacing-xs));
+  z-index: 12;
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.directoryControls {
+  flex: 1;
+  justify-content: flex-end;
+}
+
+/* UHIDs and amounts read as one token: never wrapped, never clipped. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.amount {
+  max-width: none;
+  overflow: visible;
+  white-space: nowrap;
+}
+
+.directorySearch {
+  width: min(420px, 100%);
+}
+
+.registrationGrid {
+  align-items: flex-start;
+}
+
+.registrationMain {
+  min-width: 0;
+}
+
+.registrationRail {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + 148px);
+  max-height: calc(100dvh - var(--app-shell-header-height, 52px) - 164px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--mb-card-bg);
+}
+
+.railItem {
+  flex-wrap: nowrap;
+  padding: var(--mantine-spacing-xs);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mb-bg-subtle);
+}
+
+@media (max-width: 992px) {
+  .directoryCommandBar,
+  .registrationCommandBar,
+  .registrationRail {
+    position: static;
+    max-height: none;
+  }
+
+  .directoryControls {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  .directorySearch {
+    flex: 1;
+    min-width: min(280px, 100%);
+  }
+}

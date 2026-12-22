@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# /usr/local/bin/medbrains-pg-backup — invoked by the systemd timer, and by
+# install.sh before every re-deploy (so a migration never runs without a
+# dump taken minutes earlier).
+#
+# Two destinations, because the tiers do not all have the same one.
+#
+#   BACKUP_BUCKET  S3: versioned, Object Lock, SSE-KMS, the host may write
+#                  and list but never read or delete (terraform:
+#                  infra/terraform/envs/medbrains-in/ops.tf). Offsite.
+#
+#   BACKUP_DIR     a directory on the host. The attach tier: the machine
+#                  belongs to the hospital, there is no bucket, and
+#                  getting one would mean shipping a long-lived AWS key
+#                  to a server we do not control. A local dump that the
+#                  hospital's own backup regime already collects is the
+#                  better trade — that regime is the premise of the tier.
+#
+# BACKUP_DIR is NOT a substitute for offsite. It survives "somebody
+# dropped a table" and does not survive the disk. Say so to the hospital
+# rather than letting a directory of dumps read as disaster recovery.
+#
+# Encryption. Every dump is sealed with age to the PUBLIC keys in
+# BACKUP_AGE_RECIPIENTS_FILE before it leaves pg_dump's pipe. The keys are
+# the hospital's own (install.sh) and the private key is kept offline, so
+# nothing on this machine, root included, can read a past backup. No
+# recipients is an error on either destination, never a plaintext dump,
+# and the bucket policy only accepts *.age keys.
+#
+# Every run records a row in backup_history (Admin → Settings → System
+# health shows its age) and exits non-zero on any failure, which
+# OnFailure=medbrains-alert@ turns into a page.
+
+set -euo pipefail
+
+: "${DATABASE_URL:?DATABASE_URL must be set in /etc/medbrains/env}"
+
+BACKUP_BUCKET="${BACKUP_BUCKET:-}"
+BACKUP_DIR="${BACKUP_DIR:-}"
+BACKUP_KEEP_DAYS="${BACKUP_KEEP_DAYS:-14}"
+RECIPIENTS="${BACKUP_AGE_RECIPIENTS_FILE:-/etc/medbrains/backup-recipients.txt}"
+SECRETS_DIR="${BACKUP_SECRETS_DIR:-/etc/medbrains}"
+IDENTITY="${BACKUP_IDENTITY_FILE:-/root/medbrains-backup-identity.txt}"
+
+if [[ -z "$BACKUP_BUCKET" && -z "$BACKUP_DIR" ]]; then
+    echo "ERROR: no backup destination. Set BACKUP_BUCKET (S3) or BACKUP_DIR" >&2
+    echo "       (local path) in /etc/medbrains/env." >&2
+    exit 1
+fi
+
+DATE="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+HOSTNAME_TAG="$(hostname)"
+
+# The prefix is configurable because the bucket may not be ours.
+#
+# On a shared host the backup vault belongs to the hospital and its policy
+# grants this instance write access to one prefix, not to the bucket. A
+# hardcoded "pg-backups/" meant this script wrote where it had no permission
+# and died with AccessDenied — while the prefix it was allowed to use sat
+# one directory away. Set BACKUP_PREFIX in /etc/medbrains/env to whatever
+# the bucket policy actually grants.
+BACKUP_PREFIX="${BACKUP_PREFIX:-pg-backups}"
+BACKUP_PREFIX="${BACKUP_PREFIX%/}"
+MONTHLY_PREFIX="${BACKUP_MONTHLY_PREFIX:-${BACKUP_PREFIX}-monthly}"
+SECRETS_PREFIX="${BACKUP_SECRETS_PREFIX:-secrets-backups}"
+
+# Dumped over the owner's URL, on every tier: the kit's native cluster and
+# a reused host Postgres alike (127.0.0.1, password from the env file, the
+# unit puts PostgreSQL 17's client first on PATH). The owner because pg_dump
+# refuses tables whose row level security would filter it, and medbrains_app
+# is filtered by design.
+dump_postgres() { pg_dump "${MIGRATION_DATABASE_URL:-$DATABASE_URL}" "$@"; }
+run_sql() { psql -XAq -v ON_ERROR_STOP=1 "${MIGRATION_DATABASE_URL:-$DATABASE_URL}" "$@"; }
+
+# backup_history is what the System health screen reads. tenant_id NULL =
+# the whole installation (the policy on that table admits NULL rows to
+# every tenant's admins). Best effort: the database being down is a likely
+# reason the backup failed in the first place, and the page from
+# OnFailure / host-check does not depend on this row.
+RECORDED=0
+KEEP_FOR="$BACKUP_KEEP_DAYS"
+record() { # record <status> <dest> <size-bytes|""> <error|"">
+    RECORDED=1
+    run_sql -v status="$1" -v dest="$2" -v size="$3" -v err="$4" \
+        -v started="$STARTED" -v keep="$KEEP_FOR" >/dev/null <<'SQL' ||
+INSERT INTO backup_history (tenant_id, backup_type, backup_name, file_path, file_size_bytes,
+                            status, started_at, completed_at, retention_days, expires_at, error_message)
+VALUES (NULL, 'pg_dump', :'dest', :'dest', NULLIF(:'size', '')::bigint, :'status',
+        :'started'::timestamptz, now(), :'keep'::int, now() + make_interval(days => :'keep'::int),
+        NULLIF(:'err', ''));
+SQL
+        echo "WARN: backup ${1}, but could not record it in backup_history" >&2
+}
+on_exit() {
+    local rc=$?
+    if [[ $rc -ne 0 && "$RECORDED" == "0" ]]; then
+        record failed "${DEST:-none}" "" "exit $rc — journalctl -u medbrains-pg-backup"
+    fi
+}
+trap on_exit EXIT
+
+if [[ ! -s "$RECIPIENTS" ]]; then
+    echo "ERROR: refusing to write an unencrypted dump." >&2
+    echo "       Put this hospital's backup public key (age1…) in $RECIPIENTS —" >&2
+    echo "       deploy/standalone/README.md, 'Encrypted off-site backups'." >&2
+    exit 1
+fi
+command -v age >/dev/null 2>&1 || { echo "ERROR: $RECIPIENTS is set but age is not installed" >&2; exit 1; }
+# A malformed recipients file would otherwise surface only after the
+# whole database had been dumped into a pipe that refuses it.
+age -R "$RECIPIENTS" </dev/null >/dev/null || {
+    echo "ERROR: $RECIPIENTS holds no valid age recipient (age1pq1… keys need age 1.3+," >&2
+    echo "       and post-quantum and classic keys cannot be mixed in one file)" >&2; exit 1; }
+
+# The MedBrains project's own key, which kits before 3.33.1 installed on
+# every host. A hospital cannot open a backup sealed to it. The run still
+# seals and keeps the dump (no backup is worse), but says so loudly here and
+# on System health until the key is rotated. Only the project's own server
+# sets BACKUP_PROJECT_KEY_IS_OURS=1.
+PROJECT_KEY=age108rvm8yeaxq7my9mx33d8k5ee8cfr9k5p2q4q5kr5qpfanyex4qsjgnmjs
+NOTICE=""
+# Uncommented lines only: a key commented out is not a recipient.
+if [[ "${BACKUP_PROJECT_KEY_IS_OURS:-0}" != "1" ]] \
+    && grep -qE "^[[:space:]]*${PROJECT_KEY}[[:space:]]*$" "$RECIPIENTS"; then
+    NOTICE="Sealed to the MedBrains project key, which this hospital does not hold. Rotate to your own key: deploy/standalone/README.md, 'Rotate the backup key'."
+    echo "WARNING: $NOTICE" >&2
+fi
+# A classic (X25519) key only: a copy harvested today opens on a future
+# quantum computer. Sealed anyway (no backup is worse), and said on every run.
+if grep -qvE '^[[:space:]]*(#|$|age1pq1)' "$RECIPIENTS"; then
+    CLASSIC="Sealed to a classic backup key, not a post-quantum one. Rotate to an age1pq1… key: Admin guide, Backups, 'Rotate the backup key'."
+    echo "WARNING: $CLASSIC" >&2
+    NOTICE="${NOTICE:+$NOTICE }$CLASSIC"
+fi
+# install.sh makes a keypair here when no key was given. While its private
+# half stays on this host, root here can read every backup. The path only,
+# never the contents.
+if [[ -e "$IDENTITY" ]]; then
+    KEPT="The backup private key is still on this server ($IDENTITY). Copy it offline, then remove it here: deploy/standalone/README.md, 'Encrypted off-site backups'."
+    echo "WARNING: $KEPT" >&2
+    NOTICE="${NOTICE:+$NOTICE }$KEPT"
+fi
+seal() { age -R "$RECIPIENTS"; }
+SUFFIX=".age"
+
+# --format=custom + --compress=9 = small, restorable via pg_restore.
+#
+# GRANTs and default privileges ARE kept (no --no-privileges). The app
+# connects as medbrains_app and the workers as medbrains_outbox_worker
+# (migrations 0981/0984); both hold only granted rights. A dump without them
+# restores a database every request is refused on, and the migrations that
+# granted them are already recorded so a reboot does not re-grant. Found by
+# the 2026-10-12 restore drill (docs/ops/BACKUP-RESTORE.md).
+dump() { dump_postgres --format=custom --compress=9 --no-owner | seal; }
+# /etc/medbrains holds what a restored database cannot work without:
+# MEDBRAINS_IDENTIFIER_HMAC_KEY (every identifier fingerprint is keyed on
+# it), the ABDM/NHCX keys, JWT keys, role passwords. Only ever sealed.
+secrets() { tar -C "$(dirname "$SECRETS_DIR")" -cf - "$(basename "$SECRETS_DIR")" | seal; }
+
+if [[ -n "$BACKUP_BUCKET" ]]; then
+    KEEP_FOR=31
+    # The first run of each month goes to the monthly prefix (kept a year),
+    # the rest to the daily one (kept 31 days). "First run that finds no
+    # monthly object yet" rather than "the 1st": a failed run on the 1st
+    # would otherwise leave that month with none. A listing error also
+    # lands here — one extra monthly copy is the harmless direction.
+    if aws s3 ls "s3://${BACKUP_BUCKET}/${MONTHLY_PREFIX}/${HOSTNAME_TAG}/$(date -u +%Y-%m)" >/dev/null 2>&1; then
+        KEY="${BACKUP_PREFIX}/${HOSTNAME_TAG}/${DATE}.dump${SUFFIX}"
+    else
+        KEY="${MONTHLY_PREFIX}/${HOSTNAME_TAG}/${DATE}.dump${SUFFIX}"
+        KEEP_FOR=366
+    fi
+    DEST="s3://${BACKUP_BUCKET}/${KEY}"
+
+    # Streams straight to S3 — no plaintext staging anywhere on disk.
+    # --checksum-algorithm: Object Lock buckets refuse a PUT without one.
+    echo "==> dumping postgres → ${DEST}"
+    dump | aws s3 cp - "$DEST" \
+        --expected-size 1073741824 \
+        --content-type application/octet-stream \
+        --metadata "host=${HOSTNAME_TAG},captured-utc=${DATE}" \
+        --checksum-algorithm CRC32
+
+    if [[ -d "$SECRETS_DIR" ]]; then
+        echo "==> sealing ${SECRETS_DIR} → s3://${BACKUP_BUCKET}/${SECRETS_PREFIX}/${HOSTNAME_TAG}/${DATE}.tar${SUFFIX}"
+        secrets | aws s3 cp - "s3://${BACKUP_BUCKET}/${SECRETS_PREFIX}/${HOSTNAME_TAG}/${DATE}.tar${SUFFIX}" \
+            --content-type application/octet-stream --checksum-algorithm CRC32
+    fi
+
+    # Files: generated documents, uploads, the cold/archive tiers, the audit
+    # sink and the edge doc store. Postgres rows point at these objects; a
+    # database restored without them is a record of documents nobody can open.
+    #
+    # `sync`, not a nightly tarball: objects are write-once and a CT series
+    # clears 40 GB, so re-uploading the tree daily is the wrong cost. Only new
+    # or changed files go up. Nothing is ever deleted remotely (no --delete),
+    # and the bucket is versioned, so an overwrite or ransomware rewrite
+    # leaves the previous version recoverable for the lifecycle window.
+    # pgdata is excluded: a file copy of a live cluster is not a backup, the
+    # dump above is.
+    # ponytail: the file mirror is SSE-KMS only, not age-sealed — `aws s3
+    # sync` cannot encrypt per object. Client-side would mean a tarball per
+    # run (40 GB nightly) or rclone's crypt remote; add the latter if a
+    # reviewer requires the documents unreadable to the AWS account too.
+    FILES_PREFIX="${BACKUP_FILES_PREFIX:-file-backups}"
+    FILES_PREFIX="${FILES_PREFIX%/}"
+    for root in ${BACKUP_FILES_ROOTS:-/var/lib/medbrains /var/lib/medbrains-edge}; do
+        [[ -d "$root" ]] || { echo "==> files: $root absent, skipping"; continue; }
+        echo "==> syncing files ${root} → s3://${BACKUP_BUCKET}/${FILES_PREFIX}/${HOSTNAME_TAG}${root}/"
+        aws s3 sync "$root" "s3://${BACKUP_BUCKET}/${FILES_PREFIX}/${HOSTNAME_TAG}${root}/" \
+            --exclude 'pgdata/*' --exclude '*.partial' \
+            --no-follow-symlinks --only-show-errors --checksum-algorithm CRC32
+    done
+
+    SIZE="$(aws s3 ls "$DEST" 2>/dev/null | awk '{print $3}' || true)"
+else
+    KEEP_FOR="$BACKUP_KEEP_DAYS"
+    # No file copy on this branch. BACKUP_DIR sits on the same disk as the
+    # files, so a second copy there survives nothing the originals do not;
+    # the hospital's host backup — the premise of this tier — must cover
+    # /var/lib/medbrains directly. docs/ops/BACKUP-RESTORE.md says so.
+    # Refuse to prune anywhere that is not a plain absolute path well
+    # below the root. This script runs as root on a machine belonging to
+    # somebody else and ends in `find -delete`; a BACKUP_DIR of "/" or
+    # "/var" would be the last mistake it ever made.
+    case "$BACKUP_DIR" in
+        /|/var|/etc|/home|/usr|/root|/tmp) echo "ERROR: refusing BACKUP_DIR=$BACKUP_DIR" >&2; exit 1 ;;
+        /*/*) : ;;
+        *) echo "ERROR: BACKUP_DIR must be an absolute path at least two levels deep, got '$BACKUP_DIR'" >&2; exit 1 ;;
+    esac
+
+    install -d -m 0700 "$BACKUP_DIR"
+    DEST="${BACKUP_DIR}/${HOSTNAME_TAG}-${DATE}.dump${SUFFIX}"
+
+    echo "==> dumping postgres → ${DEST}"
+    # Written under .partial and renamed. A dump interrupted halfway
+    # otherwise sits in the directory carrying a perfectly good-looking
+    # name, sorts newest-first, and is the one somebody reaches for.
+    # rename(2) within a directory is atomic, so the final name only ever
+    # appears on a dump pg_dump finished writing.
+    umask 077
+    dump > "${DEST}.partial"
+    mv "${DEST}.partial" "$DEST"
+    SIZE="$(wc -c < "$DEST" | tr -d ' ')"
+
+    if [[ -d "$SECRETS_DIR" ]]; then
+        S="${BACKUP_DIR}/${HOSTNAME_TAG}-${DATE}.secrets.tar.age"
+        secrets > "${S}.partial" && mv "${S}.partial" "$S"
+    fi
+
+    echo "==> pruning backups older than ${BACKUP_KEEP_DAYS} days"
+    find "$BACKUP_DIR" -maxdepth 1 -type f \
+        \( -name '*.dump' -o -name '*.dump.age' -o -name '*.secrets.tar.age' \) \
+        -mtime "+${BACKUP_KEEP_DAYS}" -print -delete
+    # A .partial left behind is a dump that died; it is not a backup and
+    # it is not small. Clear yesterday's wreckage.
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.partial' \
+        -mtime +1 -print -delete
+fi
+
+record completed "$DEST" "${SIZE:-}" "$NOTICE"
+
+# ponytail: no integrity check here. `pg_dump | age | aws s3 cp` under
+# `set -o pipefail` already fails this unit when any stage dies mid-stream,
+# and age's per-chunk MAC makes a truncated object fail to decrypt rather
+# than restore short. What is NOT proven here is that the bytes restore —
+# the host cannot read the bucket, by design. That is medbrains-restore-drill,
+# run on the operator's machine with the offline key.
+echo "==> backup complete: ${DEST}"

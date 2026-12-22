@@ -1,0 +1,31 @@
+[package]
+name = "medbrains-ot"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-authz = { path = "../medbrains-authz" }
+axum = { workspace = true }
+axum-extra = { version = "0.10", features = ["cookie"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+medbrains-db-migrations = { path = "../medbrains-db-migrations", features = ["testing"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

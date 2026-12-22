@@ -1,0 +1,280 @@
+name: medbrains-vps
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-hardening: &default-hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  caddy:
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+    volumes:
+      - ./Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      - web-dist:/srv:ro
+      - caddy-data:/data
+      - caddy-config:/config
+      - caddy-logs:/var/log/caddy
+    networks:
+      - edge
+    mem_limit: 256m
+    logging: *default-logging
+    depends_on:
+      web-init:
+        condition: service_completed_successfully
+      medbrains-proxy:
+        condition: service_started
+
+  web-init:
+    image: ${WEB_IMAGE:?set WEB_IMAGE}
+    command: ["sh", "-c", "rm -rf /target/* && cp -a /dist/. /target/"]
+    volumes:
+      - web-dist:/target
+    restart: "no"
+    logging: *default-logging
+
+  # Generates an internal TLS cert for the private Caddy <-> Pingora hop
+  # and renders APP_DOMAIN into the runtime Pingora config.
+  proxy-init:
+    image: alpine:3.21
+    restart: "no"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
+    volumes:
+      - ./PingoraProxy.vps.toml:/tmpl/PingoraProxy.vps.toml:ro
+      - proxy-tls:/etc/medbrains/proxy-tls
+      - proxy-cfg:/etc/medbrains/proxy-cfg
+    command:
+      - sh
+      - -c
+      - |
+        apk add --no-cache openssl >/dev/null && \
+        if [ ! -f /etc/medbrains/proxy-tls/cert.pem ]; then \
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+            -subj "/CN=medbrains-proxy" \
+            -keyout /etc/medbrains/proxy-tls/key.pem \
+            -out /etc/medbrains/proxy-tls/cert.pem && \
+          chmod 0644 /etc/medbrains/proxy-tls/cert.pem /etc/medbrains/proxy-tls/key.pem; \
+        fi && \
+        sed "s|\$${APP_DOMAIN}|$${APP_DOMAIN}|g" /tmpl/PingoraProxy.vps.toml > /etc/medbrains/proxy-cfg/PingoraProxy.toml
+    logging: *default-logging
+
+  medbrains-proxy:
+    image: ${PROXY_IMAGE:?set PROXY_IMAGE}
+    restart: unless-stopped
+    <<: *default-hardening
+    read_only: true
+    volumes:
+      - proxy-cfg:/etc/medbrains:ro
+      - proxy-tls:/etc/medbrains/proxy-tls:ro
+    networks:
+      - edge
+      - internal
+    mem_limit: 128m
+    logging: *default-logging
+    depends_on:
+      proxy-init:
+        condition: service_completed_successfully
+      medbrains-server:
+        condition: service_started
+
+  medbrains-server:
+    image: ${SERVER_IMAGE:?set SERVER_IMAGE}
+    restart: unless-stopped
+    <<: *default-hardening
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    env_file:
+      - path: .env.vps
+        required: false
+    environment:
+      MEDBRAINS_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      SQLX_OFFLINE: "true"
+      GOTENBERG_URL: http://gotenberg:3000
+      MEDBRAINS_OBJECTS_HOT: /var/lib/medbrains/objects
+      MEDBRAINS_OBJECTS_COLD: /var/lib/medbrains/cold
+      MEDBRAINS_OBJECTS_ARCHIVE: /var/lib/medbrains/archive
+      DATABASE_URL: postgres://medbrains_app:${DB_APP_PASSWORD:?set DB_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-medbrains}
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-medbrains}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-medbrains}
+      WORKER_DATABASE_URL: postgres://medbrains_outbox_worker:${DB_WORKER_PASSWORD:?set DB_WORKER_PASSWORD}@postgres:5432/${POSTGRES_DB:-medbrains}
+    volumes:
+      - medbrains-objects:/var/lib/medbrains/objects
+      - medbrains-cold:/var/lib/medbrains/cold
+      - medbrains-archive:/var/lib/medbrains/archive
+    networks:
+      - internal
+      - egress
+    mem_limit: 1g
+    cpus: "2.0"
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-roles-init:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-medbrains}
+      POSTGRES_USER: ${POSTGRES_USER:-medbrains}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-100}
+      - -c
+      - log_min_duration_statement=500
+    volumes:
+      - medbrains-pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    shm_size: 256m
+    mem_limit: 2g
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-medbrains} -d $${POSTGRES_DB:-medbrains}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  db-roles-init:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    restart: "no"
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-medbrains}
+      PGUSER: ${POSTGRES_USER:-medbrains}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD}
+      DB_WORKER_PASSWORD: ${DB_WORKER_PASSWORD:?set DB_WORKER_PASSWORD}
+    volumes:
+      - ./init-db-roles.sh:/init-db-roles.sh:ro
+    entrypoint: ["sh", "/init-db-roles.sh"]
+    networks:
+      - internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+
+  gotenberg:
+    image: gotenberg/gotenberg:8.21@sha256:91486863744f7420ca985ee6cef7c216910e40faffd378f3da7c0fad724d01ba
+    restart: unless-stopped
+    command:
+      - gotenberg
+      - --api-timeout=30s
+      - --chromium-restart-after=50
+    networks:
+      - internal
+    mem_limit: 600m
+    logging: *default-logging
+
+  backup:
+    image: ${BACKUP_IMAGE:-medbrains-backup:local}
+    profiles: ["backup"]
+    restart: unless-stopped
+    env_file:
+      - path: .env.vps
+        required: false
+    volumes:
+      - medbrains-objects:/data/objects:ro
+      - medbrains-backups:/backups
+      - ./backup-recipients.txt:/run/secrets/backup_recipients.txt:ro
+    networks:
+      - internal
+      - egress
+    mem_limit: 256m
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  spicedb:
+    image: authzed/spicedb:v1.56.0
+    profiles: ["spicedb"]
+    restart: unless-stopped
+    command:
+      - serve
+      - --grpc-preshared-key=${SPICEDB_TOKEN:-}
+      - --datastore-engine=postgres
+      - --datastore-conn-uri=postgres://spicedb:${SPICEDB_DB_PASSWORD:-}@postgres:5432/spicedb?sslmode=disable
+    networks:
+      - internal
+    mem_limit: 512m
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  icd-api:
+    image: whoicd/icd-api:${ICD_API_IMAGE_TAG:-latest}
+    profiles: ["icd"]
+    restart: unless-stopped
+    environment:
+      include: ${ICD_API_INCLUDE:-2026-01_en}
+      acceptLicense: ${ICD_API_ACCEPT_LICENSE:-false}
+      saveAnalytics: "false"
+    networks:
+      - internal
+    mem_limit: 1g
+    logging: *default-logging
+
+  rustrak:
+    image: rustrak/rustrak-server:v0.21.0@sha256:6b1547630a678f7fb7d8900c199461dd81a42e8af2b52c95a6ef48b7017af6cb
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    environment:
+      SESSION_SECRET_KEY: ${RUSTRAK_SESSION_SECRET_KEY:-}
+      PUBLIC_URL: ${RUSTRAK_PUBLIC_URL:-}
+      SSL_PROXY: "true"
+      RUSTRAK_TELEMETRY: "off"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - medbrains-rustrak:/data
+    networks:
+      - edge
+      - internal
+    mem_limit: 256m
+    logging: *default-logging
+
+networks:
+  edge:
+  internal:
+    internal: true
+  egress:
+
+volumes:
+  medbrains-pgdata:
+  medbrains-objects:
+  medbrains-cold:
+  medbrains-archive:
+  medbrains-backups:
+  medbrains-rustrak:
+  web-dist:
+  proxy-tls:
+  proxy-cfg:
+  caddy-data:
+  caddy-config:
+  caddy-logs:

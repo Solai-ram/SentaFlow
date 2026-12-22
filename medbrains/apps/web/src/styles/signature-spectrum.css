@@ -1,0 +1,129 @@
+/* Signature Spectrum — global CSS layer.
+   Import once after MantineProvider styles.
+   Covers tokens Mantine's theme object can't express directly:
+   semantic text-decoration, zebra rows, gradient + status utilities. */
+
+:root {
+  /* status (reserved) — the M3 roles, always paired with a word or icon */
+  --ss-caution: var(--mb-warning);
+  --ss-critical: var(--mb-clinical-critical);
+
+  /* loader hooks */
+  --ss-brand: var(--mb-primary);
+  --ss-rule: var(--mb-outline-variant);
+}
+
+/* ── Semantic text decoration (clinical meaning) ── */
+.ssDiscontinued {
+  text-decoration: line-through;
+  text-decoration-color: var(--ss-critical);
+  text-decoration-thickness: 1.5px;
+  color: var(--mantine-color-dimmed);
+}
+.ssAmended {
+  text-decoration: line-through;
+  text-decoration-color: var(--ss-caution);
+  color: var(--mantine-color-dimmed);
+}
+
+/* Toast look is themed on the Notification component (design-system
+   mantine.ts) — layer-safe; applies to every notification. */
+
+/* M3 plain tooltip — inverse text on the inverse surface. Covers the label and any
+   nested Mantine Text (so rich tooltips can't end up dark-on-dark), but NOT
+   Badges/chips, which keep their own colour. */
+.mantine-Tooltip-tooltip,
+.mantine-Tooltip-tooltip .mantine-Text-root {
+  color: var(--mb-inverse-on-surface) !important;
+}
+
+/* Line tabs — active tab text + icon in on-surface, blue underline.
+   Inactive stays secondary-gray (set in the Tabs theme). */
+.mantine-Tabs-tab[data-active] {
+  color: var(--mb-text-primary) !important;
+}
+
+/* Calm Swiss subtle icon hover — neutral tint instead of heavy solid blue fill. */
+.mantine-ActionIcon-root[data-variant="subtle"]:hover,
+.mantine-ActionIcon-root[data-variant="default"]:hover,
+.mantine-ActionIcon-root[data-variant="transparent"]:hover {
+  background-color: var(--mb-bg-hover);
+  color: var(--mb-text-primary);
+}
+
+/* Smooth, snappy click — fluid hover/press instead of instant snaps, plus a
+   tactile press nudge. Short, ease-out durations keep it responsive, never
+   floaty. Honours prefers-reduced-motion (accessibility). */
+.mantine-Button-root,
+.mantine-ActionIcon-root {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    transform 80ms ease;
+}
+.mantine-Button-root:active:not([data-disabled]):not(:disabled),
+.mantine-ActionIcon-root:active:not([data-disabled]):not(:disabled) {
+  transform: translateY(0.5px) scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mantine-Button-root,
+  .mantine-ActionIcon-root {
+    transition: none;
+  }
+  .mantine-Button-root:active,
+  .mantine-ActionIcon-root:active {
+    transform: none;
+  }
+}
+
+/* Carbon text input styling now lives in the design-system global.scss
+   (single source) — filled gray field, sharp corners, single bottom rule,
+   2px inset focus box. */
+
+/* ── DLP: disable text selection when the org restricts copying ─────
+   Toggled by DlpGuard (security.restrict_copy). Editable fields stay
+   selectable so users can still work; this is a deterrent, paired with
+   the copy/cut/context-menu block in DlpGuard.                       */
+body[data-dlp="on"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+body[data-dlp="on"] input,
+body[data-dlp="on"] textarea,
+body[data-dlp="on"] [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Calm Swiss Clinical: flat solid canvas, no dot-grid background pattern. */
+
+/* Theme toggle uses the View Transitions API for a directional clip-path
+   reveal (see ThemeToggle). Disable the default crossfade and stack the new
+   snapshot on top so the expanding circle reveals it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 1;
+}
+::view-transition-old(root) {
+  z-index: 0;
+}
+
+/* Fallback for browsers without View Transitions (theme change is instant):
+   ease the key surfaces' colours. */
+@media (prefers-reduced-motion: no-preference) {
+  body,
+  .mantine-AppShell-main,
+  .mantine-AppShell-navbar,
+  .mantine-AppShell-header {
+    transition:
+      background-color 0.3s ease,
+      border-color 0.3s ease,
+      color 0.3s ease;
+  }
+}

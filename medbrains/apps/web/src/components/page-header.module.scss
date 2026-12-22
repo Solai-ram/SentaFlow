@@ -1,0 +1,62 @@
+// ─── PageHeader — flat console style ───
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--mantine-spacing-xs);
+  padding-top: 2px;
+  padding-bottom: var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--mb-border-subtle);
+  color: var(--mb-text-body);
+}
+
+.noDivider {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.breadcrumbs {
+  margin-bottom: 0;
+  line-height: var(--mb-line-height-caption);
+  letter-spacing: var(--mb-letter-spacing);
+}
+
+.titleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+// Locked enterprise page title — Carbon productive heading scale.
+.title {
+  color: var(--mb-text-heading);
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: 20px;
+  }
+}
+
+.actions {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .actions {
+    width: 100%;
+    margin-left: 0;
+  }
+}

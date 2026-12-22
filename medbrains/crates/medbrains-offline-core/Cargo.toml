@@ -1,0 +1,27 @@
+[package]
+name = "medbrains-offline-core"
+publish = false
+description = "Shared offline auth + permissions for the hospital edge stack. Read-only ReBAC cache, JWT verification, and revocation tracking — same Rust runs on the edge server, mobile (UniFFI), TV, and any future device class."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+ed25519-dalek = { workspace = true }
+
+# Persistent embedded KV (redb: maintained, pure Rust, one file, durable commits) + in-memory
+# LRU. Replaced sled 0.34, unmaintained since 2021 and pulling fxhash and instant (#5471).
+redb = "4.5"
+lru = "0.18"
+
+[dev-dependencies]
+tempfile = { workspace = true }

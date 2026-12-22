@@ -1,0 +1,72 @@
+# MedBrains VPS Front Door (Option A: Caddy Auto-TLS + Pingora Edge Policies)
+#
+# Caddy 2.11+ negotiates TLS 1.3 + post-quantum X25519MLKEM768 by default.
+# Do NOT add a `curves` directive; it overrides and drops the hybrid group.
+
+{$APP_DOMAIN} {
+	# Block source maps at the outer edge as well.
+	@sourcemaps path *.map
+	respond @sourcemaps 404
+
+	# API & WebSockets pass through Pingora (`medbrains-proxy`) for
+	# per-route body limits, /api/sync/ & /api/outbox/ Idempotency-Key
+	# enforcement, and edge timeouts.
+	handle /api/* {
+		reverse_proxy https://medbrains-proxy:8443 {
+			transport http {
+				tls_insecure_skip_verify
+			}
+			header_up Host {host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle /ws/* {
+		reverse_proxy https://medbrains-proxy:8443 {
+			transport http {
+				tls_insecure_skip_verify
+			}
+			header_up Host {host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	# Static precompressed SPA (.br / .gz) unpacked by `web-init` into /srv.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control "no-store"
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	encode zstd gzip
+
+	request_body {
+		max_size 100MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 20MB
+			roll_keep 5
+		}
+	}
+}
+

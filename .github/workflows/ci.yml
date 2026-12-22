@@ -1,0 +1,1125 @@
+# CI — the gate that actually runs.
+#
+# There has been a comprehensive `ci.yml` in this repo since June, and it has
+# never executed once. GitHub only reads workflows from `.github/workflows/` at
+# the *repository root*, and that file lives at `medbrains/.github/workflows/`,
+# where nothing looks. Zero runs, ever, while the file sat there looking like a
+# safety net.
+#
+# It could not have passed anyway: it references `dtolnay/rust-action@stable`,
+# which does not exist, and sets no `working-directory` — so its Python steps
+# (repo root) and its cargo steps (`medbrains/`) cannot both resolve.
+#
+# This file is deliberately smaller than that one. Every blocking job here has
+# been run against master and passes. Everything known to fail is present too,
+# as `continue-on-error`, so it is visible and measured rather than quietly
+# absent — a red pipeline on day one is a pipeline everyone learns to ignore.
+#
+# The `continue-on-error` jobs are the backlog. Each should become blocking as
+# its debt is paid; none should be deleted to make this file look better.
+# Rust clippy and Rust tests were paid off and block since #5978; test-target
+# clippy errors are a ratchet that only falls (scripts/check_clippy_tests.py).
+
+name: CI
+
+on:
+  # Release and hotfix pushes run this file through ci-release.yml with `no-cache`, so the run
+  # that verifies a release branch never restores a dependency cache another run wrote.
+  push:
+    branches: [master, main]
+  workflow_call:
+    inputs:
+      no-cache:
+        description: Restore and save no dependency cache (release and hotfix pushes).
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [master, main, 'release/**', 'hotfix/**']
+    # No paths-ignore: required checks must report on every PR, or a docs-only PR can never
+    # merge. The `changes` job skips the heavy jobs instead (they report as skipped = passing).
+  # A merge queue tests each queued pull request on a temporary branch and reads the required
+  # checks from this event; without it they never report and the queue stalls.
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never a merge-group run: cancelling one drops the pull request out of the queue.
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # The committed .sqlx metadata. CI has no database, and must not need one.
+  SQLX_OFFLINE: true
+
+permissions:
+  contents: read
+
+jobs:
+  # What changed, so each job runs only when its part of the tree did. A skipped job
+  # counts as passing for required checks. Anything unexpected (a new branch, a
+  # force-push, a diff that cannot be computed) runs everything.
+  changes:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: "What changed"
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+      kernel: ${{ steps.diff.outputs.kernel }}
+      web: ${{ steps.diff.outputs.web }}
+      docker: ${{ steps.diff.outputs.docker }}
+      os: ${{ steps.diff.outputs.os }}
+      ai: ${{ steps.diff.outputs.ai }}
+      android: ${{ steps.diff.outputs.android }}
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -u
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
+             || ! files=$(git diff --name-only "$BASE" "$HEAD"); then
+            printf 'rust=true\nkernel=true\nweb=true\ndocker=true\nos=true\nai=true\nandroid=true\nios=true\n' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          printf '%s\n' "$files"
+          ci='^\.github/workflows/ci\.yml$'
+          rust='^medbrains/(crates/|Cargo\.(toml|lock)|\.sqlx/|rust-toolchain|rustfmt|deny\.toml|clippy\.toml|\.cargo/)'
+          kernel='^medbrains/(crates/(medbrains-kernel|medbrains-core|medbrains-authz|medbrains-db)/|Cargo\.(toml|lock)$)'
+          web='^medbrains/(apps/web/|packages/|package\.json|pnpm-(lock|workspace)\.yaml|turbo\.json|biome\.json|\.nvmrc|tsconfig)'
+          docker='^medbrains/(Dockerfile|\.dockerignore|rust-toolchain\.toml|Cargo\.lock)$'
+          os='^medbrains/(os|deploy)/'
+          ai='^medbrains/crates/(medbrains-ai[^/]*/|medbrains-dictation/|medbrains-core/src/ai_|medbrains-server-services/src/llm)'
+          # The native apps: their own tree, the shared assets they bundle, and the Rust core they
+          # bind (medbrains-edge-rn and the workspace crates it depends on, per `cargo metadata`).
+          native='^medbrains/(crates/medbrains-(edge-rn|offline-core|clinical-core)/|Cargo\.(toml|lock)$|rust-toolchain\.toml$|packages/(anatomy|alert-sounds|privacy)/)'
+          android='^medbrains/apps/android/'
+          ios='^medbrains/(apps/ios/|scripts/app_version\.sh$)'
+          {
+            echo "rust=$(grep -qE "$rust|$ci" <<<"$files" && echo true || echo false)"
+            echo "kernel=$(grep -qE "$kernel|$ci" <<<"$files" && echo true || echo false)"
+            echo "web=$(grep -qE "$web|$ci" <<<"$files" && echo true || echo false)"
+            echo "docker=$(grep -qE "$docker|$ci" <<<"$files" && echo true || echo false)"
+            echo "os=$(grep -qE "$os|$ci" <<<"$files" && echo true || echo false)"
+            echo "ai=$(grep -qE "$ai|$ci" <<<"$files" && echo true || echo false)"
+            echo "android=$(grep -qE "$android|$native|$ci" <<<"$files" && echo true || echo false)"
+            echo "ios=$(grep -qE "$ios|$native|$ci" <<<"$files" && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+  # ── Blocking: run against master and verified green ──────────────
+
+  audit-checks:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: Audit checks (RLS, sharing, egress, PCI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # These four pass today. They stay blocking so they cannot regress
+      # while the others are being fixed.
+      - run: python3 scripts/check_sharing.py
+      - run: python3 scripts/check_audit_coverage.py
+      - run: python3 scripts/check_region_pinning.py
+      - run: python3 scripts/check_no_card_logging.py
+      - run: python3 scripts/check_egress_allowlist.py
+      - run: python3 scripts/check_windows_names.py --self-test && python3 scripts/check_windows_names.py
+      # Android builds on stable libraries only; no required job builds Android (#6424).
+      - run: python3 medbrains/scripts/check_android_stable_versions.py --self-test && python3 medbrains/scripts/check_android_stable_versions.py
+      # The server tarball carries every binary install.sh installs.
+      - run: python3 medbrains/scripts/check_release_bins.py --self-test && python3 medbrains/scripts/check_release_bins.py
+      # TLS stays post-quantum (PQC plan slice 1.1, docs/security/PQ-TLS.md): no rustls `ring`
+      # provider outside the dated allowlist, and the proxy offers X25519MLKEM768 first. Reads
+      # `cargo metadata`, compiles nothing; the runner's stable cargo resolves the locked graph.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-metadata-${{ hashFiles('medbrains/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-metadata-
+      - name: TLS stays post-quantum
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          python3 medbrains/scripts/check_pq_tls.py --self-test
+          python3 medbrains/scripts/check_pq_tls.py
+      # Country literals (₹, +91, en-IN, Asia/Kolkata, ...) move into country packs; existing
+      # sites are baselined per file and pattern and only fall (RFC-WORLD-READY §5.3).
+      - name: No new India literal outside an India adapter
+        run: |
+          python3 medbrains/scripts/check_world_literals.py --self-test
+          python3 medbrains/scripts/check_world_literals.py
+
+  readiness:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    name: Readiness meters (evidence + generated badges)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Evidence PRs are found in the history, so it must be all there.
+          fetch-depth: 0
+      - run: python3 scripts/readiness.py --self-test
+      - run: python3 scripts/readiness.py --check
+
+  docs:
+    name: Every new function is documented
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 medbrains/scripts/check_docs_on_new_functions.py --self-test
+      - run: python3 medbrains/scripts/check_docs_on_new_functions.py "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  migration-lint:
+    # Squawk on the migrations this PR adds; the merged ones are not linted (a ratchet).
+    name: New migrations do not lock or rewrite a big table
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Pinned binary + sha256, as the nextest step pins cargo-nextest.
+      - name: Install squawk
+        env:
+          SQUAWK_VERSION: 2.74.0
+          # sha256 of squawk-linux-x64, from the release.
+          SQUAWK_SHA256: 62e2df12169cfdc77bb5f151261cdce419db9b72c49816d6fbcc421314bf1083
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSLo squawk "https://github.com/sbdchd/squawk/releases/download/v$SQUAWK_VERSION/squawk-linux-x64"
+          echo "$SQUAWK_SHA256  squawk" | sha256sum -c -
+          install -m 755 squawk "$HOME/.local/bin/squawk" && rm squawk
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: python3 medbrains/scripts/check_new_migrations_squawk.py --self-test
+      - run: python3 medbrains/scripts/check_new_migrations_squawk.py "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  docs-prose:
+    # Banned words and Title Case headings in the docs site (medbrains/apps/docs/STYLE.md).
+    # Report-only until the pages written before the guide are clean; then add --strict.
+    name: Docs prose (report-only)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node medbrains/apps/docs/scripts/check-prose.mjs
+
+  decisions:
+    # A decision is one file in medbrains/docs/decisions (two PRs never edit the same lines);
+    # this checks each file's name and shape. A row added to DECISIONS.md, which is closed, is a
+    # warning until the pull requests opened before the change have moved theirs.
+    name: Decision files are well formed
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 medbrains/scripts/check_decisions.py --self-test
+      - run: python3 medbrains/scripts/decision_row_to_file.py --self-test
+      - run: python3 medbrains/scripts/check_decisions.py ${BASE_REF:+--base "origin/$BASE_REF"}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  workflow-and-shell:
+    # No new actionlint or shellcheck (warning+) findings; existing ones are baselined (MB-176).
+    name: Workflows and shell scripts (actionlint + shellcheck)
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install actionlint (checksum-verified)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          tgz="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${tgz}"
+          echo "$ACTIONLINT_SHA256  $tgz" | sha256sum -c -
+          tar -xzf "$tgz" actionlint && install -m 755 actionlint "$HOME/.local/bin/actionlint"
+          rm -f "$tgz" actionlint
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: |
+          python3 medbrains/scripts/check_workflows_and_shell.py --self-test
+          python3 medbrains/scripts/check_workflows_and_shell.py
+
+  support-dates:
+    # A published end-of-support date may be extended, never cut, and a supported line never
+    # vanishes from the table (COMPATIBILITY.md §4, #5499; the CentOS 8 lesson).
+    name: Support dates only get longer
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 scripts/check_support_dates.py --self-test
+      - run: python3 scripts/check_support_dates.py "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
+  contracts:
+    # Runs on drafts too, and fails there: the other jobs skip on a draft, and a skipped
+    # required check counts as passing, so without this a draft's skipped run could satisfy
+    # branch protection. Marking the PR ready for review reruns everything.
+    name: API + UI contracts
+    runs-on: ubuntu-latest
+    steps:
+      - name: A draft is not ready to merge
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          echo "::error::Draft PR: mark it ready for review to run the checks."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Frontend calls resolve to real routes
+        run: python3 scripts/check_api_contract.py
+      - name: Page API references resolve
+        run: python3 scripts/check_ui_api_coverage.py
+      - name: Decorative effects only ever go down
+        run: python3 medbrains/scripts/check_ui_slop.py
+      # `data ?? []` draws an outage as an empty ward; per-file ratchet (#5474).
+      - name: Query data defaulted to empty only ever goes down
+        run: |
+          python3 medbrains/scripts/check_query_fallbacks.py --self-test
+          python3 medbrains/scripts/check_query_fallbacks.py
+      - name: Pages build from the @/components/ui seam
+        run: python3 medbrains/scripts/check_ui_seam.py
+      # Carbon icon grid (16/20/24/32, stroke 1.5-2): literal off-grid sizes per file only fall.
+      - name: Icon sizes off the Carbon grid only ever go down
+        run: |
+          python3 medbrains/scripts/check_icon_sizes.py --self-test
+          python3 medbrains/scripts/check_icon_sizes.py
+      # A brick's pages and components import no other brick's (apps/web/brick-units.json);
+      # the imports that exist are counted per brick pair and each count only falls.
+      - name: No new web import from one brick into another
+        run: |
+          python3 medbrains/scripts/check_web_brick_imports.py --self-test
+          python3 medbrains/scripts/check_web_brick_imports.py
+      - name: No raw interactive HTML in shipped JSX
+        run: python3 medbrains/scripts/check_raw_html.py
+      # A field marked redactable but never classified falls back to Routine and
+      # renders to everyone who can see the record. Nothing at runtime notices.
+      - name: Every redactable field declares its data class
+        run: python3 medbrains/scripts/check_field_classes.py
+      # An authz check whose error becomes `false` answers a fault with the
+      # same 404 / empty list it answers a real refusal with.
+      - name: No authorization check collapses its error
+        run: python3 medbrains/scripts/check_authz_collapse.py
+      # A database read whose error becomes an empty result shows an outage as
+      # "nothing there": no medications due, nothing to sign (#6009).
+      - name: No database read collapses its error
+        run: |
+          python3 medbrains/scripts/check_query_collapse.py --self-test
+          python3 medbrains/scripts/check_query_collapse.py
+      # A query inside a loop is one round trip per row; existing sites are
+      # baselined per function, never grown (#5462).
+      - name: No new database query inside a loop
+        run: |
+          python3 medbrains/scripts/check_query_in_loop.py --self-test
+          python3 medbrains/scripts/check_query_in_loop.py --check
+      # Report only: SQL in one brick's crates that reads or writes a table another brick
+      # owns. A rise in writes shows as a warning on the run; nothing here fails yet.
+      - name: Cross-brick table access (report)
+        run: |
+          python3 medbrains/scripts/check_brick_tables.py --self-test
+          python3 medbrains/scripts/check_brick_tables.py
+      # "Today" is the hospital's date: the UTC date is yesterday's in India from
+      # 00:00 to 05:30. Existing sites are baselined per file and only fall.
+      - name: No new UTC "today"
+        run: |
+          python3 medbrains/scripts/check_utc_today.py --self-test
+          python3 medbrains/scripts/check_utc_today.py
+      # Class A size rules (docs/SOFTWARE-CLASSES.md): Rust functions and files only shrink.
+      - name: Rust functions and files only shrink
+        run: |
+          python3 medbrains/scripts/check_rust_size.py --self-test
+          python3 medbrains/scripts/check_rust_size.py
+      # Apps reach tenancy, authz, audit, sequences, storage and config only
+      # through medbrains-kernel; existing direct access is baselined, never grown.
+      - name: Kernel boundary only gets better
+        run: |
+          python3 medbrains/scripts/check_kernel_boundary.py --self-test
+          python3 medbrains/scripts/check_kernel_boundary.py
+      # Every AI call is to go through one gateway (RFC-AI-GATEWAY.md); today's direct
+      # model and inference call sites are baselined per file and only fall.
+      - name: No new AI call site outside the gateway
+        run: |
+          python3 medbrains/scripts/check_ai_gateway.py --self-test
+          python3 medbrains/scripts/check_ai_gateway.py
+      # The after-merge baseline lowerer (lower-baselines.yml) keeps drops and refuses rises.
+      - name: Baseline lowerer never raises
+        run: python3 medbrains/scripts/lower_baselines.py --self-test
+      # The kernel is technical only (RFC-HOSPITAL-OS §3a): patients, consent and
+      # billing live above it, in its dependencies and its words alike.
+      - name: Kernel has no domain crates or words
+        run: |
+          python3 medbrains/scripts/check_kernel_no_domain.py --self-test
+          python3 medbrains/scripts/check_kernel_no_domain.py
+      # A brick's crate depends on no other brick's crate, base crates on no domain crate
+      # (bricks/crates.txt). Today's edges are baselined and the list only shrinks.
+      - name: No new brick to brick crate edge
+        run: |
+          python3 medbrains/scripts/check_brick_edges.py --self-test
+          python3 medbrains/scripts/check_brick_edges.py
+      # A crate without `[lints] workspace = true` escapes every denied lint
+      # (unwrap, panic, print); eleven did, authz-gate and signing among them (#5976).
+      - name: Every crate inherits the workspace lints
+        run: |
+          python3 medbrains/scripts/check_lints_inheritance.py --self-test
+          python3 medbrains/scripts/check_lints_inheritance.py
+      # Kernel lines and dependencies, package and crate counts. Reads files only.
+      # This job has no web build, so the web job re-runs it for first-load JS.
+      - name: Size budgets hold
+        run: |
+          python3 medbrains/scripts/check_size_budgets.py --self-test
+          python3 medbrains/scripts/check_size_budgets.py
+      # Most crates import server-core and compile all it depends on; it only gets leaner.
+      - name: server-core stays lean
+        run: |
+          python3 medbrains/scripts/check_server_core_deps.py --self-test
+          python3 medbrains/scripts/check_server_core_deps.py
+      # The server is to end as a thin shell; code and routes move out to the crates
+      # that own them, so its line count and its own .route( calls have a ceiling.
+      - name: Server shell only shrinks
+        run: |
+          python3 medbrains/scripts/check_shell_size.py --self-test
+          python3 medbrains/scripts/check_shell_size.py
+      # The converted apps' menu entries come from the one screen registry; a stale copy would
+      # show the web screens screens.rs no longer lists, and a nav entry whose permission differs
+      # from its screen's shows a menu item the screen then refuses.
+      - name: App screens copy is current and the menu matches the screen registry
+        run: |
+          python3 medbrains/scripts/generate_app_screens.py --self-test
+          python3 medbrains/scripts/generate_app_screens.py --check
+          python3 medbrains/scripts/check_nav_drift.py
+      # The committed MedBrains Sans files must be exactly what the pinned build makes, so nobody
+      # edits a font by hand and the IBM Plex source stays recorded.
+      - name: Committed fonts match their build
+        run: |
+          python3 -m pip install --quiet --require-hashes -r medbrains/tools/fonts/requirements.generated.txt
+          python3 -I medbrains/tools/fonts/build_medbrains_sans.py --check
+          python3 -I medbrains/tools/fonts/check_glyph_collisions.py
+      # The TypeScript SDK and its conformance suite run under `pnpm run test`
+      # (web job); the Python SDK has no other runner.
+      # The test report's labelling, JUnit conversion and theme contrast (e2e.yml uses it).
+      - name: Test report script
+        run: python3 medbrains/scripts/test_report.py --self-test
+      - name: Python SDK speaks the extension protocol
+        working-directory: medbrains/sdks/python
+        run: python3 -m unittest discover -s tests
+
+  # The image is built only when a release is published, so a stale base image
+  # surfaced there first (v3.33.0: rust:1.85 against a 1.95 MSRV). This keeps the
+  # two in step on every PR, at the cost of one grep.
+  docker-toolchain:
+    name: Dockerfile matches the toolchain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - working-directory: medbrains
+        run: |
+          want=$(sed -nE 's/^channel *= *"([^"]+)".*/\1/p' rust-toolchain.toml)
+          have=$(sed -nE 's/^FROM rust:([0-9.]+)-.*/\1/p' Dockerfile)
+          echo "rust-toolchain.toml: $want  Dockerfile: $have"
+          if [ -z "$want" ] || [ "$want" != "$have" ]; then
+            echo "::error file=medbrains/Dockerfile::FROM rust:$have must match rust-toolchain.toml ($want)"
+            exit 1
+          fi
+
+  # The OS image's unit rules (os/tests/check-units.sh): nothing answers on the network before setup,
+  # a node opens no main-machine port, and the rest. A grep over the tree, no image and no boot, so
+  # it runs on every change to the image or the deploy kit. The checks that need a built image run
+  # in release.yml's OS image job; os/README.md "Tests in CI" says which, and what runs nowhere yet.
+  os-units:
+    needs: changes
+    if: needs.changes.outputs.os == 'true'
+    name: OS image unit rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: medbrains/os/tests/check-units.sh
+
+  # Builds the release image without pushing, only when what it depends on changed.
+  docker-build:
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docker == 'true'
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: docker buildx build --platform linux/amd64 -f medbrains/Dockerfile medbrains
+
+  rust-fmt:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: "Rust format"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml pins the version (and lists rustfmt), so CI formats
+      # with the same rustfmt as a local `cargo fmt`; `stable` could disagree.
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - run: cargo fmt --all -- --check
+
+  web:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    name: Web typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # `with:` inputs are resolved from the repo root — `defaults.run` does not
+      # apply to them — so every path here is root-relative even though the
+      # steps below run in `medbrains/`. There is an untracked `.nvmrc` at the
+      # root that would resolve locally and not exist on a runner.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Only the explicit `cache:` below, which is empty on a release or hotfix push.
+          package-manager-cache: false
+          cache: ${{ inputs.no-cache != true && 'pnpm' || '' }}
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      # Build before typecheck, deliberately. `tsc --noEmit` reads a stale
+      # tsconfig.tsbuildinfo and reports clean while real type errors are
+      # present — that happened three separate times in one day of work.
+      # Building first makes the incremental state honest.
+      #
+      # Scoped to the web app and its dependencies. A full `turbo run build`
+      # takes 35 minutes because it compiles the Tauri desktop shell, which is
+      # not worth paying on every PR; the full build is measured separately.
+      # MedBrains web and the packages it uses. The outgoing React Native apps
+      # are reference only, and desktop, docs and storybook are not this gate.
+      - run: pnpm turbo run build typecheck test --filter=@medbrains/web...
+        env:
+          # vitest.config.ts adds a JUnit reporter when this is set.
+          VITEST_REPORT_DIR: test-results
+      - name: Web first-load JS stays under its ceiling
+        run: python3 scripts/check_size_budgets.py
+      # Class A size rules (docs/SOFTWARE-CLASSES.md): web functions and files only shrink.
+      - name: Web functions and files only shrink
+        run: |
+          python3 scripts/check_web_size.py --self-test
+          python3 scripts/check_web_size.py
+      - name: Publish the per-test summary
+        if: ${{ !cancelled() }}
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        with:
+          check_name: Vitest results
+          # Job summary only: the job itself fails on a failing test, so no checks: write.
+          check_run: false
+          files: medbrains/apps/web/test-results/vitest.xml
+          comment_mode: off
+      # For the test report e2e.yml builds (tests.medbrains.in).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: vitest-junit
+          path: medbrains/apps/web/test-results/vitest.xml
+          retention-days: 30
+
+  web-lint:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    name: "Web lint"
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Only the explicit `cache:` below, which is empty on a release or hotfix push.
+          package-manager-cache: false
+          cache: ${{ inputs.no-cache != true && 'pnpm' || '' }}
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run lint --filter=@medbrains/web...
+
+  web-layout:
+    # Every routed screen against the mock API (no server): reflow at 320px, overflow,
+    # clipped and overlapping text, 200% zoom, text spacing, icon sizes, target sizes,
+    # names and focus. Today's findings are in apps/web/e2e/ui-layout-baseline.json;
+    # only a finding not listed there fails (docs/decisions/2026-11-30-ui-overflow-and-icon-ratchets.md).
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    name: Web layout ratchet (mock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Until the owner regenerates the baseline from this job's Linux artifact (font
+    # rasterising differs from the macOS run that made it), a new finding shows red on
+    # the step and in the summary but does not fail the run. Remove to make it blocking.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Only the explicit `cache:` below, which is empty on a release or hotfix push.
+          package-manager-cache: false
+          cache: ${{ inputs.no-cache != true && 'pnpm' || '' }}
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@medbrains/web^...
+      - run: pnpm --filter @medbrains/web exec playwright install --with-deps chromium
+      - name: Start the web app
+        working-directory: medbrains/apps/web
+        run: |
+          nohup pnpm exec vite --host 127.0.0.1 --port 5173 > ../../vite.log 2>&1 &
+          for _ in $(seq 1 90); do
+            curl -fsS http://localhost:5173/login > /dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -sS http://localhost:5173/src/main.tsx > /dev/null || true
+      - name: No new layout finding
+        working-directory: medbrains/apps/web
+        env:
+          E2E_BASE_URL: http://localhost:5173
+          E2E_WORKERS: "3"
+        # CI retries twice (playwright.config.ts), so a finding must reproduce to fail.
+        run: pnpm exec playwright test --project mock-chromium --no-deps --global-timeout=2100000 e2e/mock/ui-layout-ratchet.spec.ts
+      - name: Report grouped by screen
+        if: ${{ !cancelled() }}
+        run: |
+          python3 scripts/ui_layout_ratchet.py --self-test
+          python3 scripts/ui_layout_ratchet.py report > ui-layout-report.txt || true
+          python3 scripts/ui_layout_ratchet.py report --markdown | head -c 900000 >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ui-layout-report
+          path: |
+            medbrains/ui-layout-report.txt
+            medbrains/apps/web/test-results/ui-layout
+            medbrains/vite.log
+          retention-days: 14
+
+  rust-clippy:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: "Rust clippy"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: clippy
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # No cache on a release or hotfix push (see `no-cache` at the top).
+        if: inputs.no-cache != true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          # Toolchain first, then the dependency graph. A Cargo.lock change misses the key but
+          # restores the newest cache on the same toolchain, and saves a fresh one under the new key.
+          key: ${{ runner.os }}-cargo-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock', 'medbrains/**/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+
+      # Library code is clean and is the bar worth holding first.
+      # Every crate except the desktop GUI tree, which needs GTK on the runner.
+      # Denied lints fail on their own; pedantic and nursery are warnings by
+      # project policy (ENGINEERING.md), so -D warnings would overrule it.
+      - run: cargo clippy --locked --workspace --exclude medbrains-desktop
+      # Test targets: no new denied lint, and the baseline only falls (#5978).
+      # cargo exits non-zero on the baseline's own errors; the script decides.
+      - name: Clippy on test targets (ratchet)
+        run: |
+          python3 scripts/check_clippy_tests.py --self-test
+          { cargo clippy --locked --workspace --exclude medbrains-desktop --all-targets \
+              --keep-going --message-format=json || true; } |
+            python3 scripts/check_clippy_tests.py
+
+  # Public API compatibility check for medbrains-kernel (MB-174). Catches accidental
+  # breaking changes to the kernel facade against the PR base branch (or the latest
+  # v* release tag on push). Report-only until observed across kernel PRs; remove
+  # continue-on-error to make it blocking.
+  kernel-semver:
+    needs: changes
+    if: needs.changes.outputs.kernel == 'true'
+    name: "Kernel semver API check (report-only)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Rust toolchain
+        run: rustup toolchain install
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          key: ${{ runner.os }}-cargo-semver-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock', 'medbrains/crates/medbrains-kernel/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-semver-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+      # Pinned binary + sha256, as the squawk and nextest steps pin theirs.
+      - name: Install cargo-semver-checks
+        env:
+          SEMVER_CHECKS_VERSION: 0.52.0
+          # sha256 of cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz, from the v0.52.0 release.
+          SEMVER_CHECKS_SHA256: 3240d156a489369b42e17dddced9cb4bb3e976dc4a84ab1d93e46e47115e0e4b
+        run: |
+          tgz="cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz"
+          tmp=$(mktemp -d)
+          curl -fsSLo "$tmp/$tgz" \
+            "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v$SEMVER_CHECKS_VERSION/$tgz"
+          (cd "$tmp" && echo "$SEMVER_CHECKS_SHA256  $tgz" | sha256sum -c -)
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$tmp/$tgz" -C "$HOME/.local/bin" cargo-semver-checks
+          chmod 755 "$HOME/.local/bin/cargo-semver-checks"
+          rm -rf "$tmp"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check medbrains-kernel public API
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MERGE_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            baseline="origin/$BASE_REF"
+          elif [ -n "$MERGE_BASE" ]; then
+            baseline="$MERGE_BASE"
+          else
+            baseline=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || git rev-parse HEAD^)
+          fi
+          echo "Checking medbrains-kernel against baseline: $baseline"
+          cargo-semver-checks semver-checks -p medbrains-kernel --baseline-rev "$baseline" --release-type minor
+
+  schema-and-tenancy:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: "Schema + tenancy"
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # Every RLS-enabled table must carry a policy (0 gaps as of 2026-10-12;
+      # the app runs as medbrains_app, NOBYPASSRLS, migration 0981).
+      - name: RLS coverage
+        run: |
+          python3 scripts/check_rls.py --self-test
+          python3 scripts/check_rls.py
+
+      # 4 raw SQL statements in routes/. Exactly the class of query the
+      # backstop above is meant to catch.
+      - name: No raw SQL in routes
+        run: python3 scripts/check_tenant_leak.py
+
+      # Every module name (route checks, menu tags, seed rows, permission groups) comes from
+      # crates/medbrains-core/src/bricks.rs. Bricks with no server check may only fall.
+      - name: App bricks
+        run: python3 scripts/check_bricks.py
+
+      - name: Migration headers
+        run: python3 scripts/migration_header_lint.py
+
+      # 12 handlers without #[tracing::instrument]. Matters for an audit trail
+      # a regulator will ask to see.
+      - name: Tracing spans
+        run: python3 scripts/check_tracing_spans.py
+
+  # Rust tests: compile once here, run the same binaries in four shards (rust-test), and
+  # report one "Rust tests" result for branch protection (rust-tests). The archive is the
+  # build's test binaries; the shards never compile (docs/decisions/2026-12-01-ci-build-tests-once-run-sharded.md).
+  rust-test-build:
+    # A draft PR spends no build; marking it ready for review runs everything.
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: "Rust tests: build"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # No cache on a release or hotfix push (see `no-cache` at the top).
+        if: inputs.no-cache != true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          # Toolchain first, then the dependency graph. A Cargo.lock change misses the key but
+          # restores the newest cache on the same toolchain, and saves a fresh one under the new key.
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock', 'medbrains/**/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-test-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+
+      # CUPS headers: medbrains-printing links against them. No database here; the shards have it.
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libcups2-dev
+      # Pinned binary + sha256, the same in the build and the shards.
+      - name: Install cargo-nextest
+        run: bash scripts/ci_install_nextest.sh
+      # Every test binary of the workspace, built once, for the four shards below.
+      - run: cargo nextest archive --locked --workspace --exclude medbrains-desktop --profile ci --archive-file nextest-archive.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nextest-archive
+          path: medbrains/nextest-archive.tar.zst
+          # Already zstd; compressing again only costs time.
+          compression-level: 0
+          retention-days: 1
+      # Doc tests compile as they run, so they stay with the compiler; nextest does not run them.
+      - run: cargo test --locked --workspace --exclude medbrains-desktop --doc --no-fail-fast
+
+  rust-test:
+    needs: rust-test-build
+    name: "Rust tests: shard ${{ matrix.shard }}/4"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # Every shard runs to the end, so one run reports every failing test.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      # The source tree only: tests read fixtures and migrations next to their crate.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Blocking since #5978. A test that flakes is fixed, or quarantined by name in
+      # .config/nextest.toml with its issue; never left to fail here.
+      # CUPS (the binaries link it) and PostgreSQL 17 for the integration suite (no Docker,
+      # per the OS rule). Sets MEDBRAINS_TEST_PG.
+      - name: System packages and PostgreSQL
+        run: bash scripts/ci_postgres.sh
+      # Pinned binary + sha256, the same in the build and the shards.
+      - name: Install cargo-nextest
+        run: bash scripts/ci_install_nextest.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nextest-archive
+          path: medbrains
+      # The build job's binaries, no compile. Called as cargo-nextest, not `cargo nextest`, so
+      # rustup never installs the pinned toolchain on a runner that compiles nothing.
+      # Report every failing test, not just the first binary's (profile in .config/nextest.toml).
+      - run: >-
+          cargo-nextest nextest run --archive-file nextest-archive.tar.zst --workspace-remap .
+          --partition "hash:${{ matrix.shard }}/4" --profile ci
+        env:
+          DATABASE_URL: postgres://medbrains:ci_only@localhost:5432/medbrains
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-junit-${{ matrix.shard }}
+          # nextest writes it under the workspace's target/, not the extracted archive.
+          path: medbrains/target/nextest/ci/junit.xml
+          retention-days: 1
+
+  # The one result branch protection reads: the required check is named "Rust tests". It
+  # fails unless every shard passed, and is skipped (counts as passing) when no Rust changed.
+  rust-tests:
+    needs: [changes, rust-test]
+    if: ${{ always() && needs.changes.outputs.rust == 'true' }}
+    name: "Rust tests"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.rust-test.result }}
+        run: |
+          echo "Shards: $RESULT"
+          test "$RESULT" = success
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !cancelled() }}
+        with:
+          pattern: rust-junit-*
+          path: shards
+      # One junit.xml, as before: e2e.yml's report reads the rust-junit artifact's junit.xml.
+      - name: Merge the shards' JUnit files
+        if: ${{ !cancelled() }}
+        run: |
+          python3 - <<'EOF'
+          import glob, xml.etree.ElementTree as ET
+          root = ET.Element("testsuites")
+          for path in sorted(glob.glob("shards/*/junit.xml")):
+              root.extend(ET.parse(path).getroot())
+          ET.ElementTree(root).write("junit.xml", encoding="utf-8", xml_declaration=True)
+          EOF
+      - name: Publish the per-test summary
+        if: ${{ !cancelled() }}
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        with:
+          check_name: Rust test results
+          # Job summary only: the job itself fails on a failing test, so no checks: write.
+          check_run: false
+          files: junit.xml
+          # The check run lists every test; one PR comment (Playwright's) is enough noise.
+          comment_mode: off
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: rust-junit
+          path: junit.xml
+          retention-days: 30
+
+  # The AI golden cases are the AI features' test cases (medbrains/docs/AI-EVALS.md): offline,
+  # from the recorded answers, so no key and no network. Runs when AI code changes, and on
+  # every push to main. Not a required check: that is the owner's call.
+  eval-ai:
+    needs: changes
+    if: needs.changes.outputs.ai == 'true' || github.event_name == 'push'
+    name: "AI evals (golden cases, offline)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # No cache on a release or hotfix push (see `no-cache` at the top).
+        if: inputs.no-cache != true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          key: ${{ runner.os }}-cargo-eval-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock', 'medbrains/**/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-eval-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+      - run: make eval-ai
+
+  # The native apps (#6424: a Dependabot bump broke every Android module while every required
+  # check stayed green, because nothing built them). Each job runs only when its app, the shared
+  # assets it bundles or the Rust core it binds changed; skipped, it counts as passing, so both
+  # can be required checks. The core is built in debug for the host (UniFFI reads its metadata
+  # from the library) and, for iOS, the simulator; release.yml builds the shipped artefacts.
+  android-build:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    name: "Android build"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          # No cache on a release or hotfix push (see `no-cache` at the top).
+          cache: ${{ inputs.no-cache != true && 'gradle' || '' }}
+          cache-dependency-path: |
+            medbrains/apps/android/**/*.gradle.kts
+            medbrains/apps/android/**/*.lockfile
+            medbrains/apps/android/gradle/libs.versions.toml
+            medbrains/apps/android/gradle/wrapper/gradle-wrapper.properties
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.no-cache != true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          key: ${{ runner.os }}-cargo-native-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-native-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+      # The Kotlin bindings are generated, never committed (apps/android/.gitignore). The APKs
+      # carry no .so: this job proves the apps compile and their unit tests pass, not that they
+      # run on a device (release.yml cross-builds the core for each ABI).
+      - name: Generate the UniFFI Kotlin bindings
+        run: |
+          rustup toolchain install
+          cargo build --locked -p medbrains-edge-rn
+          cargo run --locked -q -p medbrains-edge-rn --bin uniffi-bindgen -- generate \
+            --library target/debug/libmedbrains_edge_rn.so --language kotlin \
+            --out-dir apps/android/core/src/main/kotlin
+      - name: Build every module and run the unit tests
+        working-directory: medbrains/apps/android
+        run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+      # For the test report e2e.yml builds (tests.medbrains.in).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: android-junit
+          path: medbrains/apps/android/**/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  ios-build:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    name: "iOS build"
+    # macOS minutes cost several times Linux ones: this runs only when the iOS inputs change.
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.no-cache != true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          key: ${{ runner.os }}-cargo-native-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-native-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+      # The simulator half of `make native-core`: Swift bindings and a simulator-only xcframework
+      # (apps/ios/.gitignore keeps both out of git).
+      - name: Build the Rust core and its Swift bindings
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-ios-sim
+          cargo build --locked -p medbrains-edge-rn
+          cargo build --locked -p medbrains-edge-rn --target aarch64-apple-ios-sim
+          core=apps/ios/Packages/MedBrainsCore hdr="$RUNNER_TEMP/edge-rn-headers"
+          mkdir -p "$core/Generated" "$hdr"
+          cargo run --locked -q -p medbrains-edge-rn --bin uniffi-bindgen -- generate \
+            --library target/debug/libmedbrains_edge_rn.dylib --language swift --out-dir "$core/Generated"
+          cp "$core/Generated/edge_rnFFI.h" "$hdr/"
+          cp "$core/Generated/edge_rnFFI.modulemap" "$hdr/module.modulemap"
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios-sim/debug/libmedbrains_edge_rn.a -headers "$hdr" \
+            -output "$core/MedBrainsEdgeRn.xcframework"
+      # Unsigned simulator builds of every app scheme (arm64 only: the xcframework has no x86_64),
+      # then the MedBrainsKit tests, which run on macOS with no simulator.
+      - name: Build the apps and run the Kit tests
+        working-directory: medbrains/apps/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          for scheme in MedBrainsStaff MedBrainsPatient; do
+            xcodebuild -project MedBrains.xcodeproj -scheme "$scheme" -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+              ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+          done
+          mkdir -p test-results
+          junit="$PWD/test-results/ios-junit.xml"
+          (cd Packages/MedBrainsKit && swift test --parallel --xunit-output "$junit")
+      # For the test report e2e.yml builds (tests.medbrains.in).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-junit
+          path: medbrains/apps/ios/test-results/ios-junit.xml
+          if-no-files-found: warn
+          retention-days: 30

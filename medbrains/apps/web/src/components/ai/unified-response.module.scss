@@ -1,0 +1,66 @@
+.tool {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--mb-border, var(--mantine-color-gray-3));
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mb-bg-subtle, var(--mantine-color-gray-1));
+}
+
+.toolBlocked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--mb-danger, var(--mantine-color-red-6));
+  border-radius: var(--mantine-radius-sm);
+  background: color-mix(in srgb, var(--mb-danger, var(--mantine-color-red-6)) 8%, transparent);
+}
+
+.toolUnchecked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--mb-warning-border, var(--mantine-color-yellow-6));
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mb-warning-bg, var(--mantine-color-yellow-0));
+}
+
+.toolRefused {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--mb-border, var(--mantine-color-gray-4));
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mb-bg-subtle, var(--mantine-color-gray-1));
+}
+
+.toolBlockedMsg {
+  color: var(--mb-danger, var(--mantine-color-red-7));
+}
+
+.sources {
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--mb-border, var(--mantine-color-gray-3));
+}
+
+.reasoning {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reasoningToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reasoningBody {
+  padding-inline-start: var(--mantine-spacing-sm);
+  border-inline-start: 2px solid var(--mb-border, var(--mantine-color-gray-3));
+  white-space: pre-wrap;
+}

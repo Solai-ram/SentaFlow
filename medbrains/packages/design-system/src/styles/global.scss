@@ -1,0 +1,1089 @@
+html {
+  scrollbar-color: var(--mb-scrollbar-thumb) var(--mb-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--mantine-color-body);
+  color: var(--mb-text-body);
+  line-height: var(--mb-line-height-body);
+  letter-spacing: var(--mb-letter-spacing);
+  font-weight: var(--mb-font-weight-body);
+  font-feature-settings: "cv01", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+// Scrollbar tints are published per-scheme by the theme resolver
+// (`--mb-scrollbar-track`, `--mb-scrollbar-thumb`, `--mb-scrollbar-thumb-hover`).
+
+#root {
+  height: 100%;
+}
+
+// ─── Selection ───
+::selection {
+  background: var(--mb-selection-bg);
+  color: var(--mb-text-primary);
+}
+
+// ─── Focus ring (branded clinical teal) ───
+:focus-visible {
+  outline: 2px solid var(--mb-focus-ring);
+  outline-offset: 2px;
+}
+
+// ─── Animations ───
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes staggerIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes iconFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── LAYOUT SHELL ─────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-AppShell-main {
+  background: var(--mb-bg-content);
+  // Full-width content — no max-width constraint
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.mantine-AppShell-navbar {
+  background: var(--mb-sidebar-bg);
+  border-right: 1px solid var(--mb-border-subtle);
+  color: var(--mb-sidebar-text);
+  --mb-text-primary: #f1f5f9;
+  --mb-text-body: #e2e8f0;
+  --mb-text-secondary: #cbd5e1;
+  --mb-text-muted: #94a3b8;
+  --mantine-color-dimmed: #94a3b8;
+  --mantine-color-text: #f1f5f9;
+}
+
+// Header — solid surface (avoid backdrop-filter Retina re-blur on scroll in WKWebView)
+.mantine-AppShell-header {
+  background: var(--mb-header-bg);
+  border-bottom: 1px solid var(--mb-border-subtle);
+  box-shadow: none;
+}
+
+* {
+  scrollbar-color: var(--mb-scrollbar-thumb) var(--mb-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--mb-scrollbar-track); }
+::-webkit-scrollbar-thumb {
+  background:
+    linear-gradient(180deg, var(--mb-scrollbar-thumb), var(--mb-scrollbar-thumb-hover));
+  border: 2px solid var(--mb-scrollbar-track);
+  border-radius: 999px;
+
+  &:hover { background: var(--mb-scrollbar-thumb-hover); }
+}
+
+::-webkit-scrollbar-corner { background: var(--mb-scrollbar-track); }
+
+// Mantine ScrollArea renders its own custom thumb (not the native scrollbar),
+// so theme it to the same thin primary-blue accent.
+.mantine-ScrollArea-scrollbar[data-orientation="vertical"] {
+  width: 8px;
+  background: transparent;
+}
+.mantine-ScrollArea-scrollbar[data-orientation="horizontal"] {
+  height: 8px;
+  background: transparent;
+}
+.mantine-ScrollArea-thumb {
+  background-color: var(--mb-scrollbar-thumb) !important;
+}
+.mantine-ScrollArea-thumb:hover {
+  background-color: var(--mb-scrollbar-thumb-hover) !important;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── TYPOGRAPHY — clinical readability over display styling ───
+// ═══════════════════════════════════════════════════════════════
+
+h1,
+h2,
+h3,
+.mantine-Title-root {
+  color: var(--mb-text-heading);
+  line-height: var(--mb-line-height-title);
+  letter-spacing: var(--mb-letter-spacing);
+  font-weight: var(--mb-font-weight-heading);
+}
+
+.mantine-Text-root {
+  color: var(--mb-text-body);
+  line-height: var(--mb-line-height-body);
+  letter-spacing: var(--mb-letter-spacing);
+  font-weight: var(--mb-font-weight-body);
+}
+
+.mantine-Text-root[data-dimmed] {
+  color: var(--mb-text-muted);
+}
+
+.text-heading {
+  color: var(--mb-text-heading);
+}
+
+.text-body {
+  color: var(--mb-text-body);
+}
+
+.text-subtle {
+  color: var(--mb-text-subtle);
+}
+
+.text-caption {
+  color: var(--mb-text-caption);
+}
+
+.text-disabled {
+  color: var(--mb-text-disabled);
+}
+
+.mantine-InputWrapper-label,
+.mantine-Table-th {
+  letter-spacing: var(--mb-letter-spacing);
+}
+
+.mantine-Button-root,
+.mantine-ActionIcon-root,
+.mantine-Badge-root,
+.mantine-Input-input,
+.mantine-Select-input,
+.mantine-Textarea-input,
+.mantine-NumberInput-input,
+.mantine-PasswordInput-input,
+.mantine-MultiSelect-input,
+.mantine-Autocomplete-input,
+.mantine-Tabs-tab {
+  line-height: var(--mb-line-height-ui);
+  letter-spacing: var(--mb-letter-spacing);
+}
+
+.mantine-Button-root,
+.mantine-ActionIcon-root {
+  font-weight: var(--mb-font-weight-action);
+}
+
+.mantine-Badge-root {
+  font-weight: var(--mb-font-weight-indicator);
+}
+
+.mantine-Table-table {
+  line-height: var(--mb-line-height-table);
+}
+
+.mantine-Table-th,
+.mantine-Table-td {
+  line-height: var(--mb-line-height-table);
+}
+
+.mantine-Table-th {
+  font-weight: var(--mb-font-weight-table-header);
+}
+
+.mantine-Table-td {
+  font-weight: var(--mb-font-weight-table-body);
+}
+
+.mantine-Badge-root {
+  --badge-lh: var(--mb-line-height-caption);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── BUTTONS — 5 tiers with micro-interactions ────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Button-root {
+  --mb-component-accent: var(--mb-accent-primary);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
+  font-weight: var(--mb-font-weight-action);
+  position: relative;
+  overflow: hidden;
+
+  &[data-color="success"],
+  &[data-color="green"] {
+    --mb-component-accent: var(--mb-accent-success);
+  }
+
+  &[data-color="warning"],
+  &[data-color="yellow"] {
+    --mb-component-accent: var(--mb-accent-warning);
+  }
+
+  &[data-color="danger"],
+  &[data-color="red"] {
+    --mb-component-accent: var(--mb-accent-danger);
+  }
+
+  &[data-color="info"],
+  &[data-color="blue"] {
+    --mb-component-accent: var(--mb-accent-info);
+  }
+
+  &[data-color="orange"] {
+    --mb-component-accent: var(--mb-accent-orange);
+  }
+
+  &[data-color="violet"],
+  &[data-color="purple"] {
+    --mb-component-accent: var(--mb-accent-violet);
+  }
+
+  &[data-color="slate"],
+  &[data-color="gray"] {
+    --mb-component-accent: var(--mb-accent-neutral);
+  }
+
+  // Tactile press — slight scale only, no lift/glow (console feel).
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+    transition-duration: 0.08s;
+  }
+
+  // ── Filled (primary CTA) — Experian blue→purple gradient ──
+  &[data-variant="filled"] {
+    box-shadow: none;
+
+    &:hover:not(:disabled) {
+      box-shadow: none;
+    }
+  }
+
+  // The brand gradient only on the primary CTA; status-coloured filled
+  // buttons (success/danger/…) keep their solid semantic fill. Kept in
+  // the blue→purple range so white text stays legible.
+  &[data-variant="filled"]:not([data-color]),
+  &[data-variant="filled"][data-color="primary"],
+  &[data-variant="filled"][data-color="blue"] {
+    background-color: var(--mb-brand-emphasis);
+    border: none;
+
+    &:hover:not(:disabled) {
+      background-color: var(--mb-brand-emphasis-hover);
+    }
+  }
+
+  // ── Default (secondary) — surface, hairline border ──
+  &[data-variant="default"] {
+    background: var(--mb-action-surface-bg);
+    border-color: var(--mb-action-surface-border);
+    color: var(--mb-action-surface-text);
+    box-shadow: none;
+
+    &:hover:not(:disabled) {
+      border-color: var(--mb-active-border);
+      background: var(--mb-action-surface-hover-bg);
+    }
+  }
+
+  // ── Light (tertiary) — tinted bg ──
+  &[data-variant="light"] {
+    &:hover:not(:disabled) {
+      box-shadow: none;
+    }
+  }
+
+  // ── Outline — clean border, fills on hover ──
+  &[data-variant="outline"] {
+    background: var(--mb-card-bg);
+    color: var(--mb-active-text);
+
+    &:hover:not(:disabled) {
+      background: var(--mb-accent-gradient-soft, var(--mantine-color-primary-0));
+    }
+  }
+
+  // ── Subtle — text only, tint bg on hover ──
+  &[data-variant="subtle"] {
+    color: var(--mb-text-secondary);
+
+    &:hover:not(:disabled) {
+      background: var(--mb-accent-gradient-soft, var(--mantine-color-primary-0));
+      color: var(--mb-active-text);
+    }
+  }
+
+  // ── Disabled — muted, no interaction cues ──
+  &:disabled, &[data-disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+@keyframes buttonLoadPulse {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.65; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── ACTION ICONS — white floating or subtle ghost ────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-ActionIcon-root {
+  --mb-component-accent: var(--mb-accent-primary);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    transform 80ms ease;
+
+  &[data-color="success"],
+  &[data-color="green"] {
+    --mb-component-accent: var(--mb-accent-success);
+  }
+
+  &[data-color="warning"],
+  &[data-color="yellow"] {
+    --mb-component-accent: var(--mb-accent-warning);
+  }
+
+  &[data-color="danger"],
+  &[data-color="red"] {
+    --mb-component-accent: var(--mb-accent-danger);
+  }
+
+  &[data-color="info"],
+  &[data-color="blue"] {
+    --mb-component-accent: var(--mb-accent-info);
+  }
+
+  &[data-color="orange"] {
+    --mb-component-accent: var(--mb-accent-orange);
+  }
+
+  &[data-color="violet"],
+  &[data-color="purple"] {
+    --mb-component-accent: var(--mb-accent-violet);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.88);
+    transition-duration: 0.06s;
+  }
+
+  &[data-variant="default"] {
+    background: var(--mb-action-surface-bg);
+    border-color: var(--mb-action-surface-border);
+    color: var(--mb-action-surface-text);
+    box-shadow: var(--mb-shadow-xs);
+
+    &:hover:not(:disabled) {
+      border-color: var(--mb-text-faint);
+      box-shadow: var(--mb-shadow-sm);
+      transform: translateY(-1px);
+    }
+  }
+
+  &[data-variant="subtle"] {
+    &:hover:not(:disabled) {
+      background: var(--mb-component-accent);
+      color: var(--mb-active-text);
+      transform: scale(1.05);
+    }
+  }
+}
+
+.mantine-ThemeIcon-root {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+
+  &[data-variant="light"] {
+    box-shadow: inset 0 0 0 1px var(--mb-border-subtle);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── INPUTS — brand/accent standard (per design components-inputs)
+// ═══════════════════════════════════════════════════════════════
+//
+// Design spec: 6px radius, 1px hairline, 10x12 padding, ink border
+// on focus (no glow). Inter Tight 14px. Matches preview/components-
+// inputs.html `.std input` exactly.
+
+.mantine-TextInput-input,
+.mantine-Textarea-input,
+.mantine-NumberInput-input,
+.mantine-PasswordInput-input,
+.mantine-PasswordInput-innerInput,
+.mantine-Select-input,
+.mantine-DateInput-input,
+.mantine-DatePickerInput-input,
+.mantine-TimeInput-input,
+.mantine-MultiSelect-input,
+.mantine-Autocomplete-input,
+.mantine-TagsInput-input {
+  // Calm Swiss Clinical field: full hairline border, 6px radius, soft focus ring.
+  background: var(--mb-input-bg);
+  border: 1px solid var(--mb-input-border);
+  border-radius: var(--mantine-radius-sm, 6px);
+  color: var(--mb-text-primary);
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+
+  &::placeholder {
+    color: var(--mb-text-faint);
+  }
+
+  &:hover:not(:focus):not(:focus-within):not([aria-invalid="true"]):not([data-error="true"]) {
+    border-color: var(--mb-input-border-hover);
+  }
+
+  &:focus,
+  &:focus-within {
+    outline: none;
+    border-color: var(--mb-brand-emphasis);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--mb-brand-emphasis) 16%, transparent);
+  }
+
+  &[data-error="true"],
+  &[aria-invalid="true"] {
+    border-color: var(--mb-danger, var(--code-red));
+  }
+}
+
+// Input labels — compact but readable for dense clinical forms
+.mantine-InputWrapper-label,
+.mantine-Input-label {
+  font-weight: 500;
+  color: var(--mb-text-secondary);
+  letter-spacing: 0;
+
+  // Required asterisk → code-red, per design
+  .mantine-InputWrapper-required {
+    color: var(--code-red);
+    margin-left: 2px;
+  }
+}
+
+// Error message — code-red, per design `.hint.err`
+.mantine-InputWrapper-error {
+  color: var(--code-red);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── DATES — themed calendar popovers with selected gradient ───
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-DateInput-dropdown,
+.mantine-DatePickerInput-dropdown,
+.mantine-DateTimePicker-dropdown,
+.mantine-MonthPickerInput-dropdown,
+.mantine-YearPickerInput-dropdown,
+.mantine-Popover-dropdown:has([class*="calendarHeader"]),
+.mantine-Popover-dropdown:has([data-picker-control]) {
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--mb-border);
+  background:
+    linear-gradient(var(--mb-selected-edge), var(--mb-selected-edge)) top / 100% 3px no-repeat,
+    var(--mb-brand-tint);
+  color: var(--mb-text-body);
+  box-shadow: var(--mb-float-shadow);
+}
+
+:where(
+  .mantine-DateInput-dropdown,
+  .mantine-DatePickerInput-dropdown,
+  .mantine-DateTimePicker-dropdown,
+  .mantine-MonthPickerInput-dropdown,
+  .mantine-YearPickerInput-dropdown,
+  .mantine-Calendar-root,
+  .mantine-Popover-dropdown:has([class*="calendarHeader"]),
+  .mantine-Popover-dropdown:has([data-picker-control])
+) {
+  :where([class*="calendarHeader"]) {
+    color: var(--mb-text-body);
+  }
+
+  :where([class*="calendarHeaderLevel"], [class*="calendarHeaderControl"]) {
+    min-height: 30px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--mb-text-primary);
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+
+    &:hover:not([data-disabled], [data-static], :disabled) {
+      border-color: var(--mb-active-border);
+      background: var(--mb-action-surface-hover-bg);
+      color: var(--mb-active-text);
+    }
+  }
+
+  :where([class*="calendarHeaderLevel"]) {
+    font-weight: 600;
+  }
+
+  :where([class*="weekday"], [class*="weekNumber"]) {
+    color: var(--mb-text-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  :where(button[data-today], button[data-weekend], button[data-outside], button[data-selected], button[data-in-range], [data-picker-control]) {
+    color: var(--mb-text-body);
+  }
+
+  :where(button[data-weekend]:not([data-selected], [data-in-range])) {
+    color: var(--mb-danger-text);
+  }
+
+  :where(button[data-outside]:not([data-selected], [data-in-range]), button[data-disabled], [data-picker-control][data-disabled]) {
+    color: var(--mb-text-disabled);
+    opacity: 0.62;
+  }
+
+  :where(button[data-today][data-highlight-today]:not([data-selected], [data-in-range])) {
+    border: 1px solid var(--mb-active-border);
+    color: var(--mb-active-text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mb-active-border), transparent 45%);
+  }
+
+  :where(button:not([data-selected], [data-in-range], [data-disabled], [data-static]), [data-picker-control]:not([data-selected], [data-in-range], [data-disabled])) {
+    &:hover {
+      background: var(--mb-action-surface-hover-bg);
+      color: var(--mb-active-text);
+    }
+  }
+
+  :where(button[data-in-range]:not([data-selected]), [data-picker-control][data-in-range]:not([data-selected])) {
+    border-radius: 0;
+    background: var(--mb-brand-tint);
+    color: var(--mb-text-primary);
+  }
+
+  :where(
+    button[data-selected],
+    button[data-first-in-range],
+    button[data-last-in-range],
+    [data-picker-control][data-selected],
+    [data-picker-control][data-first-in-range],
+    [data-picker-control][data-last-in-range]
+  ) {
+    background: var(--mb-brand-emphasis) !important;
+    color: var(--mb-brand-on-emphasis) !important;
+    font-weight: 700;
+    box-shadow:
+      var(--mb-shadow-md),
+      inset 0 0 0 1px var(--mb-state-on-primary-12);
+  }
+
+  :where(button[data-first-in-range], [data-picker-control][data-first-in-range]) {
+    border-start-start-radius: 8px;
+    border-end-start-radius: 8px;
+  }
+
+  :where(button[data-last-in-range], [data-picker-control][data-last-in-range]) {
+    border-start-end-radius: 8px;
+    border-end-end-radius: 8px;
+  }
+
+  :where([data-active]) {
+    background: var(--mb-brand-emphasis) !important;
+    color: var(--mb-brand-on-emphasis) !important;
+    font-weight: 700;
+  }
+}
+
+.mantine-Anchor-root,
+a[href]:not(.mantine-Button-root) {
+  text-decoration: none;
+  background-image: var(--mb-accent-gradient);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 2px;
+  transition: color 0.15s ease, background-size 0.18s ease;
+
+  &:hover {
+    background-size: 100% 2px;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── BADGES — semantic status chips ───────────────────────────
+// ═══════════════════════════════════════════════════════════════
+//
+// light variant = soft tinted bg with matching text
+// No border, pill shape, clean status indication
+//
+
+// Console chip: squared corners, restrained weight, semantic tints —
+// clean status pill, no leading dot or forced mono.
+.mantine-Badge-root {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 6px;
+  transition: filter 0.15s ease;
+
+  &[data-variant="light"] {
+    border: 1px solid var(--mb-chip-border);
+    background: var(--mb-chip-bg);
+    color: var(--mb-chip-text);
+    box-shadow: none;
+  }
+
+  &[data-color="success"][data-variant="light"] {
+    border-color: var(--mb-success-border);
+    background: var(--mb-success-bg);
+    color: var(--mb-success-text);
+  }
+
+  &[data-color="warning"][data-variant="light"] {
+    border-color: var(--mb-warning-border);
+    background: var(--mb-warning-bg);
+    color: var(--mb-warning-text);
+  }
+
+  &[data-color="danger"][data-variant="light"],
+  &[data-color="red"][data-variant="light"] {
+    border-color: var(--mb-danger-border);
+    background: var(--mb-danger-bg);
+    color: var(--mb-danger-text);
+  }
+
+  &[data-color="info"][data-variant="light"],
+  &[data-color="blue"][data-variant="light"] {
+    border-color: var(--mb-info-border);
+    background: var(--mb-info-bg);
+    color: var(--mb-info-text);
+  }
+
+  &[data-color="orange"][data-variant="light"] {
+    border-color: var(--mb-orange-border);
+    background: var(--mb-orange-bg);
+    color: var(--mb-orange-text);
+  }
+
+  &[data-color="primary"][data-variant="light"] {
+    border-color: var(--mb-brand-outline);
+    background: var(--mb-brand-bg);
+    color: var(--mb-brand-fg);
+  }
+
+  &[data-color="violet"][data-variant="light"],
+  &[data-color="purple"][data-variant="light"],
+  &[data-color="teal"][data-variant="light"] {
+    border-color: var(--mb-violet-border);
+    background: var(--mb-violet-bg);
+    color: var(--mb-violet-text);
+  }
+
+  &[data-color="slate"][data-variant="light"],
+  &[data-color="gray"][data-variant="light"] {
+    border-color: var(--mb-neutral-border);
+    background: var(--mb-neutral-bg);
+    color: var(--mb-neutral-text);
+  }
+
+  &[data-variant="filled"] {
+    box-shadow: var(--mb-shadow-sm);
+  }
+
+  &:hover {
+    filter: saturate(1.08);
+  }
+
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── CARDS & PAPER — white, borderless, layered shadows ───────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Card-root,
+.mantine-Paper-root {
+  background: var(--mb-card-bg);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md, 8px);
+  box-shadow: var(--mb-shadow-xs);
+  color: var(--mb-text-body);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+// ─── Stat cards: flat, left accent on hover ───
+.stat-card {
+  transition: border-color 0.15s ease, background 0.15s ease;
+  border-left: 3px solid transparent;
+  position: relative;
+
+  &:hover {
+    border-left-color: var(--mb-active-border);
+  }
+}
+
+// ─── Clickable cards ───
+.clickable-card {
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--mb-active-border);
+    background: var(--mb-table-hover, var(--mb-bg-subtle));
+  }
+
+  &:active { transform: scale(0.997); }
+}
+
+.quick-action-card {
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-bg-subtle);
+  border: 1px solid var(--mb-border-subtle);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── TABLES — clean, professional data display ────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Table-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--mb-table-bg);
+  color: var(--mb-table-text);
+}
+
+.mantine-Table-th {
+  background: var(--mb-table-header-bg) !important;
+  color: var(--mb-text-muted) !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-family: var(--font-sans) !important;
+  border-bottom: 1px solid var(--mb-table-border) !important;
+  padding-top: 11px !important;
+  padding-bottom: 11px !important;
+  white-space: nowrap;
+}
+
+.mantine-Table-tr {
+  transition: background-color 0.12s ease;
+}
+
+.mantine-Table-td {
+  position: relative;
+  border-bottom: 1px solid var(--mb-table-border) !important;
+  color: var(--mb-table-text);
+  vertical-align: middle !important;
+}
+
+.mantine-Table-tbody .mantine-Table-tr .mantine-Table-td:first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  background: var(--mb-accent-gradient);
+  opacity: 0;
+  transform: scaleY(0.45);
+  transform-origin: center;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  pointer-events: none;
+}
+
+.mantine-Table-tbody .mantine-Table-tr {
+  // Last row — no bottom border
+  &:last-child .mantine-Table-td {
+    border-bottom: none !important;
+  }
+}
+
+.mantine-Table-tbody .mantine-Table-tr:hover {
+  background-color: var(--mb-table-hover) !important;
+
+  .mantine-Table-td:first-child::before {
+    opacity: 0.82;
+    transform: scaleY(1);
+  }
+}
+
+.mantine-Table-tbody .mantine-Table-tr[data-selected],
+.mantine-Table-tbody .mantine-Table-tr[aria-selected="true"] {
+  background-color: var(--mb-table-selected-bg) !important;
+
+  .mantine-Table-td:first-child::before {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+// ── Mono styling for IDs, codes, UHIDs in tables ──
+.mono-cell {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 12px;
+  color: var(--mb-table-text-muted);
+  letter-spacing: 0;
+}
+
+// ── Empty table state ──
+.table-empty {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--mb-table-text-muted);
+  font-size: var(--mantine-font-size-md);
+  animation: fadeIn 0.3s ease;
+}
+
+// ── Table wrapper for consistent card styling ──
+.table-card {
+  overflow: hidden;
+  border-radius: var(--radius-lg, 12px);
+
+  .mantine-Table-th:first-child {
+    border-top-left-radius: var(--radius-lg, 12px);
+  }
+  .mantine-Table-th:last-child {
+    border-top-right-radius: var(--radius-lg, 12px);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── NAVIGATION ───────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-NavLink-root {
+  animation: staggerIn 0.2s ease-out backwards;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  @for $i from 1 through 10 {
+    &:nth-child(#{$i}) {
+      animation-delay: #{$i * 25}ms;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── TABS — smooth entry animation + button transitions ───────
+// ═══════════════════════════════════════════════════════════════
+
+@keyframes tabPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mantine-Tabs-panel {
+  animation: tabPanelEnter 0.2s ease-out;
+}
+
+
+// ═══════════════════════════════════════════════════════════════
+// ── OVERLAYS — floating, borderless ──────────────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Menu-dropdown {
+  background: var(--mb-card-bg);
+  border: 1px solid var(--mb-border);
+  box-shadow: var(--mb-shadow-md);
+}
+
+.mantine-Popover-dropdown {
+  border-color: var(--mb-border-subtle);
+  background: var(--mb-panel-bg);
+  color: var(--mb-text-body);
+  box-shadow: var(--mb-shadow-md);
+}
+
+.mantine-Modal-content {
+  box-shadow: var(--mb-shadow-xl);
+}
+
+.mantine-Tooltip-tooltip {
+  box-shadow: var(--mb-shadow-sm);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── NOTIFICATION BELL — processing indicator pulse ──────────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Indicator-indicator[data-processing] {
+  animation: indicatorPulse 2s ease-in-out infinite;
+}
+
+@keyframes indicatorPulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mb-error) 40%, transparent); }
+  50% { box-shadow: 0 0 0 4px transparent; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── SKELETON loading — on-surface state-layer shimmer ───────
+// ═══════════════════════════════════════════════════════════════
+
+.mantine-Skeleton-root {
+  &::after {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--mb-state-on-surface-4) 50%,
+      transparent 100%
+    ) !important;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── GRADIENT UTILITIES (CTA: "Ask AI", "Book a Call") ────────
+// ═══════════════════════════════════════════════════════════════
+
+.gradient-accent {
+  background: var(--mb-accent-gradient);
+  color: var(--mb-brand-on-emphasis);
+  border: none;
+  box-shadow: 0 10px 26px var(--mb-shadow-brand-tint);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 12px 34px var(--mb-shadow-accent-tint);
+    transform: translateY(-1px);
+  }
+}
+
+.gradient-accent-soft {
+  background: var(--mb-accent-gradient-soft);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── UTILITIES ────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+
+.page-content {
+  animation: pageEnter 0.2s ease-out;
+  width: 100%;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ── ENTERPRISE LAYOUT — full-width, dense, clinical-grade ────
+// ═══════════════════════════════════════════════════════════════
+
+// Cards inside module pages — tighter padding for data density
+.mantine-Tabs-panel .mantine-Card-root,
+.mantine-Tabs-panel .mantine-Paper-root {
+  padding: var(--mantine-spacing-md);
+}
+
+// Tables inside cards — edge-to-edge (no card padding on table)
+.mantine-Card-root > .mantine-Table-root,
+.mantine-Paper-root > .mantine-Table-root {
+  margin: calc(-1 * var(--mantine-spacing-md));
+  margin-top: 0;
+  width: calc(100% + 2 * var(--mantine-spacing-md));
+}
+
+// Tab list — compact, no bottom margin waste
+.mantine-Tabs-list {
+  gap: 4px;
+}
+
+// Page header — tighter bottom margin
+.page-header {
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+// SimpleGrid inside modules — tighter gap
+.mantine-SimpleGrid-root {
+  --sg-spacing: var(--mantine-spacing-md);
+}
+
+.shimmer {
+  background: linear-gradient(90deg, var(--mb-shimmer-from) 25%, var(--mb-shimmer-mid) 50%, var(--mb-shimmer-from) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+
+// ─── Reduced motion ───
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+// Hex-mesh card background (chosen 2026-10-21). Every card — the seam Card and
+// a raw Mantine one alike — gets the lattice as a mask, coloured with the
+// theme's ink at low strength and fading in from the top-right corner so it
+// never sits under the text people read. `<Card pattern={false}>` opts out.
+// :where() keeps this at zero specificity: a card a page makes sticky or
+// absolute keeps that. Setting `position` here once overrode the patient
+// banner's sticky; Mantine cards are already position: relative.
+:where(.mantine-Card-root:not([data-no-pattern])) {
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--mb-text-primary);
+    opacity: 0.09;
+    mask-image: url("./patterns/hex-mesh.svg"), linear-gradient(225deg, black, transparent 60%);
+    mask-size: 17.32px 30px, 100% 100%;
+    mask-repeat: repeat, no-repeat;
+    mask-composite: intersect;
+  }
+}
+
+// Dark scheme: light ink at 9% read as a busy lattice over every card
+// (founder, 2026-10-24: "eye paining"), so it drops to a trace.
+:where([data-mantine-color-scheme="dark"] .mantine-Card-root:not([data-no-pattern]))::before {
+  opacity: 0.025;
+}
+
+@media print {
+  .mantine-Card-root::before {
+    display: none;
+  }
+}

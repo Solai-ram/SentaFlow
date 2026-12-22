@@ -1,0 +1,35 @@
+[package]
+name = "medbrains-ai"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-health-services = { path = "../medbrains-health-services" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-pharmacy = { path = "../medbrains-pharmacy" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+sqlx = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+futures = { workspace = true }
+tower = { workspace = true }
+async-stream = { workspace = true }
+rig = { workspace = true }
+rust_decimal = { workspace = true }
+schemars = { workspace = true }
+sqlparser = { workspace = true }
+rig-agent = { workspace = true }
+tokio = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,49 @@
+.header {
+  border-bottom: 1px solid var(--mb-border);
+}
+
+.item {
+  width: 100%;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--mb-border-subtle);
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background: var(--mb-bg-subtle);
+  }
+
+  &[data-unread] {
+    background: color-mix(in srgb, var(--mb-brand) 4%, transparent);
+  }
+}
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+// Tone dot, aligned with the title row.
+.dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+  background: var(--mb-info-fg);
+
+  &[data-tone="success"] {
+    background: var(--mb-success-fg);
+  }
+  &[data-tone="warning"] {
+    background: var(--mb-warning-fg);
+  }
+  &[data-tone="danger"] {
+    background: var(--mb-danger-fg);
+  }
+}

@@ -1,0 +1,68 @@
+---
+import type { GetStaticPaths, Page } from "astro";
+import BlogCta from "../../../components/blog/BlogCta.astro";
+import Icon from "../../../components/blog/Icon.astro";
+import PageHead from "../../../components/blog/PageHead.astro";
+import PostGrid from "../../../components/blog/PostGrid.astro";
+import { SITE } from "../../../consts";
+import BlogLayout from "../../../layouts/BlogLayout.astro";
+import { PAGE_SIZE, breadcrumbs, collectionPage, getAuthorNames, getPosts, type Post } from "../../../lib/blog";
+
+// Page 1 is the blog home (featured post + the next PAGE_SIZE); these are the older ones.
+export const getStaticPaths = (async ({ paginate }) => {
+  const posts = await getPosts();
+  const featured = posts.find((p) => p.data.featured) ?? posts[0];
+  return paginate(
+    posts.filter((p) => p !== featured),
+    { pageSize: PAGE_SIZE },
+  ).filter((p) => p.params.page !== "1");
+}) satisfies GetStaticPaths;
+
+const { page } = Astro.props as { page: Page<Post> };
+const authorNames = await getAuthorNames();
+const path = `/blog/page/${page.currentPage}`;
+const title = `Older articles, page ${page.currentPage} | ${SITE.brand} blog`;
+// Long enough for the 110-character snippet floor in check-seo.
+const description = `Older articles from the ${SITE.brand} health blog: patient guides, first aid and hospital operations. Page ${page.currentPage} of ${page.lastPage}.`;
+const schema = [
+  collectionPage(Astro.site, { name: title, description, path, posts: page.data }),
+  breadcrumbs(Astro.site, [{ name: "Blog", path: "/blog" }, { name: `Page ${page.currentPage}`, path }]),
+];
+const prev = page.currentPage === 2 ? "/blog" : page.url.prev;
+---
+
+<BlogLayout title={title} description={description} schema={schema}>
+  <PageHead
+    crumbs={[{ name: "Blog", href: "/blog" }, { name: `Page ${page.currentPage}` }]}
+    eyebrow="Journal Archive"
+    title={`Older articles, page ${page.currentPage}`}
+    intro={`Showing page ${page.currentPage} of ${page.lastPage} from the MedBrains editorial archive.`}
+  />
+  <section class="wrap list">
+    <PostGrid posts={page.data} authorNames={authorNames} />
+    <nav class="blog-pager" aria-label="Pagination">
+      <span class="pager-info">Page {page.currentPage} of {page.lastPage}</span>
+      <div class="pager-actions">
+        {prev && (
+          <a class="pager-btn" href={prev} rel="prev">
+            <span>← Newer articles</span>
+          </a>
+        )}
+        {page.url.next && (
+          <a class="pager-btn" href={page.url.next} rel="next">
+            <span>Older articles</span>
+            <Icon name="arrow-right" size={16} />
+          </a>
+        )}
+      </div>
+    </nav>
+  </section>
+  <section class="wrap cta-wrap">
+    <BlogCta variant="band" />
+  </section>
+</BlogLayout>
+
+<style>
+  .list { padding-block: 40px 48px; }
+  .cta-wrap { padding-bottom: 84px; }
+</style>

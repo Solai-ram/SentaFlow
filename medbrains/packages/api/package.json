@@ -1,0 +1,35 @@
+{
+  "name": "@medbrains/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./runtime": {
+      "types": "./lib/runtime.d.ts",
+      "import": "./lib/runtime.js"
+    },
+    "./modules/*": {
+      "types": "./lib/modules/*.d.ts",
+      "import": "./lib/modules/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@medbrains/schemas": "workspace:*",
+    "@medbrains/types": "workspace:*",
+    "@medbrains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.5"
+  },
+  "sideEffects": false
+}

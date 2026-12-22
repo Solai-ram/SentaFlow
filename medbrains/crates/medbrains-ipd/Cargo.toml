@@ -1,0 +1,28 @@
+[package]
+name = "medbrains-ipd"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-health-services = { path = "../medbrains-health-services" }
+medbrains-nabh = { path = "../medbrains-nabh" }
+medbrains-notifications = { path = "../medbrains-notifications" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-platform = { path = "../medbrains-platform" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-core = { path = "../medbrains-core" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

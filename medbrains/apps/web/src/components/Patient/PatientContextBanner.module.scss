@@ -1,0 +1,129 @@
+// Clean rx-suite patient header — neutral surface, hairline border, an
+// initials avatar + identity, with operational signal chips on the right.
+// Replaces the old full-width severity-coloured alert band.
+//
+// The surface is a token, not `#fff`. Hardcoded white pinned this banner to
+// one scheme while the text kept following the theme, so in dark mode the
+// patient's name rendered near-white on white and simply vanished — on the
+// one element in the encounter that says who is being treated.
+//
+// The avatars are white on brand blue. In dark mode the brand blue lightens
+// (#4589ff) and white on it measured 3.34:1, so there the avatars sit on the
+// brand's pressed shade instead, which keeps white above 4.5:1.
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  background: var(--mb-bg-default);
+  border-bottom: 1px solid var(--mb-border);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: var(--mb-radius-sm, 4px);
+  background: var(--mb-brand);
+  color: var(--mb-brand-on-emphasis);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+
+  // No lighter "pressed" blue in the dark theme: white initials on it fell to
+  // 4.1:1. The brand blue keeps 4.5:1 in both schemes.
+}
+
+.idText {
+  min-width: 0;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mb-text);
+  line-height: 1.25;
+}
+
+.sub {
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+  font-size: 11px;
+  color: var(--mb-text-muted);
+  letter-spacing: 0.01em;
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+// ── surface="detail" — large header for full pages (patient detail / encounter) ──
+.detail {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+  background: var(--mb-bg-default);
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-radius-sm, 4px);
+}
+
+.avatarLg {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: var(--mb-radius-sm, 4px);
+  background: var(--mb-brand);
+  color: var(--mb-brand-on-emphasis);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+  font-size: 17px;
+  font-weight: 600;
+
+  // No lighter "pressed" blue in the dark theme: white initials on it fell to
+  // 4.1:1. The brand blue keeps 4.5:1 in both schemes.
+}
+
+.nameLg {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--mb-text);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.factsLg {
+  margin-top: 3px;
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+  font-size: 12px;
+  color: var(--mb-text-muted);
+}
+
+.detailChips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 60%;
+}

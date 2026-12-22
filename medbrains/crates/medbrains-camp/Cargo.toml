@@ -1,0 +1,28 @@
+[package]
+name = "medbrains-camp"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-authz = { path = "../medbrains-authz" }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-health-services = { path = "../medbrains-health-services" }
+medbrains-tokens = { path = "../medbrains-tokens" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,70 @@
+http_port = 8080
+https_port = 8443
+body_limit_bytes = 26214400
+block_source_maps = true
+downstream_read_timeout_ms = 30000
+downstream_write_timeout_ms = 30000
+upstream_connect_timeout_ms = 5000
+upstream_total_timeout_ms = 15000
+upstream_read_timeout_ms = 60000
+upstream_idle_timeout_ms = 60000
+drain_timeout_ms = 1000
+
+[[edge_policies]]
+prefix = "/api/sync/"
+class = "outbox"
+body_limit_bytes = 52428800
+upstream_total_timeout_ms = 120000
+upstream_read_timeout_ms = 120000
+require_idempotency_key = true
+retry_after_seconds = 10
+cache_control = "no-store"
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "OPTIONS"]
+
+[[edge_policies]]
+prefix = "/api/outbox/"
+class = "outbox"
+body_limit_bytes = 52428800
+upstream_total_timeout_ms = 120000
+upstream_read_timeout_ms = 120000
+require_idempotency_key = true
+retry_after_seconds = 10
+cache_control = "no-store"
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "OPTIONS"]
+
+[[edge_policies]]
+prefix = "/api/client-errors"
+class = "telemetry"
+body_limit_bytes = 2097152
+upstream_total_timeout_ms = 15000
+upstream_read_timeout_ms = 30000
+retry_after_seconds = 30
+cache_control = "no-store"
+allowed_methods = ["POST", "OPTIONS"]
+
+[[edge_policies]]
+prefix = "/api/"
+class = "api"
+body_limit_bytes = 26214400
+upstream_total_timeout_ms = 15000
+upstream_read_timeout_ms = 60000
+retry_after_seconds = 5
+cache_control = "no-store"
+allowed_methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+
+[[edge_policies]]
+prefix = "/ws"
+class = "websocket"
+body_limit_bytes = 1048576
+upstream_total_timeout_ms = 3600000
+upstream_read_timeout_ms = 3600000
+retry_after_seconds = 5
+cache_control = "no-store"
+allowed_methods = ["GET", "OPTIONS"]
+
+[[routes]]
+domain = "${APP_DOMAIN}"
+upstream = "medbrains-server:3000"
+cert_path = "/etc/medbrains/proxy-tls/cert.pem"
+key_path = "/etc/medbrains/proxy-tls/key.pem"
+

@@ -1,0 +1,87 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+}
+
+.sidebar {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + var(--mantine-spacing-md));
+  max-height: calc(100dvh - var(--app-shell-header-height, 52px) - (var(--mantine-spacing-md) * 2));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.navCard {
+  border-color: var(--mb-border-subtle);
+  background: var(--mb-card-bg);
+}
+
+.familyButton {
+  width: 100%;
+  border-radius: var(--mantine-radius-md);
+  color: var(--mb-text-secondary);
+}
+
+.familyButtonActive {
+  border: 1px solid var(--mb-brand-emphasis);
+  background: var(--mb-state-primary-12);
+  color: var(--mb-text-primary);
+}
+
+.familyButtonActive :global(.mantine-NavLink-label),
+.familyButtonActive :global(.mantine-NavLink-description) {
+  color: var(--mb-text-primary);
+}
+
+.familyButtonActive :global(.mantine-NavLink-description) {
+  opacity: 0.78;
+}
+
+.searchPanel {
+  border-color: var(--mb-border-subtle);
+  background: var(--mb-card-bg);
+}
+
+.searchInput {
+  flex: 1 1 520px;
+  min-width: min(100%, 280px);
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.dashboardPanel {
+  overflow: hidden;
+  border-color: var(--mb-border-subtle);
+  background: var(--mb-card-bg);
+}
+
+.reportCard {
+  height: 100%;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.reportCard:hover {
+  border-color: var(--mb-brand-emphasis);
+  box-shadow: var(--mb-shadow-sm);
+}
+
+.detectorCard {
+  height: 100%;
+  background: var(--mb-warning-bg);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    max-height: 42dvh;
+  }
+}

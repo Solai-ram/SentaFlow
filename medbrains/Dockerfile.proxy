@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1.7
+# Multi-stage build for medbrains-proxy (Pingora edge policy gateway).
+# Final image is distroless — no shell, no package manager, minimal attack surface.
+
+FROM rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS chef
+WORKDIR /app
+RUN cargo install cargo-chef --locked --version 0.1.78
+
+FROM chef AS planner
+COPY Cargo.toml Cargo.lock ./
+COPY .cargo/ .cargo/
+COPY vendor/ vendor/
+COPY crates/ crates/
+COPY apps/edge/ apps/edge/
+COPY apps/desktop/src-tauri/ apps/desktop/src-tauri/
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+WORKDIR /app
+ENV SQLX_OFFLINE=true
+RUN apt-get update && apt-get install -y --no-install-recommends cmake \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=planner /app/recipe.json recipe.json
+COPY .cargo/ .cargo/
+COPY vendor/ vendor/
+RUN cargo chef cook --locked --release --recipe-path recipe.json --bin medbrains-proxy
+
+COPY Cargo.toml Cargo.lock ./
+COPY crates/ crates/
+COPY apps/edge/ apps/edge/
+COPY apps/desktop/src-tauri/ apps/desktop/src-tauri/
+COPY .sqlx/ .sqlx/
+COPY docs/openapi.json docs/openapi.json
+COPY packages/privacy/ packages/privacy/
+RUN cargo build --locked --release --bin medbrains-proxy
+
+FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f AS runtime
+WORKDIR /app
+COPY --from=builder /app/target/release/medbrains-proxy /app/medbrains-proxy
+EXPOSE 8080 8443
+USER nonroot:nonroot
+ENTRYPOINT ["/app/medbrains-proxy"]
+CMD ["--config", "/etc/medbrains/PingoraProxy.toml"]
+

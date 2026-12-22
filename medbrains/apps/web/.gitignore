@@ -1,0 +1,29 @@
+# E2E generated files (smoke/api/ is regenerated from every crate router;
+# generated/ holds the page-gates map the screens matrix judges by)
+e2e/smoke/api/
+e2e/writes/
+e2e/rbac/generated/
+e2e/generated/
+e2e/.auth/
+playwright-report/
+test-results/
+allure-results/
+blob-report/
+allure-report/
+allure-history/
+report-screenshots/
+all-blob-reports/
+
+*storybook.log
+storybook-static
+public/_design-showcase.html
+public/_theme-preview.html
+
+# Deploy artefact: the SPA packed for upload (see scripts/build-deploy-artifacts.sh)
+dist.tgz
+# Built source maps: kept for decoding error reports, never shipped or committed
+sourcemaps/
+# Anatomy model for the body-site picker — fetched, never committed
+# (python3 scripts/sync_anatomy_atlas.py).
+public/anatomy/
+perf-result*.json

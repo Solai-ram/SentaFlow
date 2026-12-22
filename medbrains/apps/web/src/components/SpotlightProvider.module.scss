@@ -1,0 +1,162 @@
+// ── Spotlight command palette — flat/sharp Carbon styling, fully theme-driven ──
+// All colours come from the design-system --mb-* tokens (dual-mode: adapt to
+// dark/light). No hardcoded hex fallbacks — a missing token must show as a
+// visible bug, never silently render light-on-dark.
+
+// Modal content wrapper
+.content {
+  border-radius: 0 !important;
+  border: 1px solid var(--mb-border-default);
+  box-shadow: var(--mb-shadow-xl);
+  overflow: hidden;
+  background: var(--mb-bg-default);
+}
+
+// Search input area
+.search {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--mb-border-default);
+  background: var(--mb-bg-default);
+
+  input {
+    font-size: 15px;
+    font-weight: 400;
+    border: none;
+    background: transparent;
+    padding-left: 42px;
+    padding-right: 16px;
+    height: 48px;
+    color: var(--mb-text-primary);
+
+    &::placeholder {
+      color: var(--mb-text-muted);
+    }
+  }
+}
+
+// Actions list container
+.actionsList {
+  padding: 8px;
+}
+
+// Group label
+.actionsGroup {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--mb-text-muted);
+  padding: 12px 12px 4px;
+}
+
+// Individual action row — full-width flat row with a brand selected accent.
+.action {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  border-radius: 0;
+  padding: 9px 12px;
+  margin-bottom: 1px;
+  transition: background 100ms ease;
+
+  &:hover {
+    background: var(--mb-bg-subtle);
+  }
+
+  &[data-selected] {
+    background: var(--mb-brand-bg);
+    box-shadow: inset 2px 0 0 var(--mb-brand-emphasis);
+
+    .actionLabel {
+      color: var(--mb-brand-emphasis);
+    }
+
+    .actionIcon {
+      background: var(--mb-brand-tint-strong);
+      color: var(--mb-brand-emphasis);
+    }
+  }
+}
+
+// Action icon container
+.actionIcon {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: var(--mb-bg-subtle);
+  color: var(--mb-text-secondary);
+  flex-shrink: 0;
+  transition: background 100ms ease, color 100ms ease;
+}
+
+// Action label
+.actionLabel {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--mb-text-primary);
+}
+
+// Action description
+.actionDescription {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--mb-text-muted);
+  margin-top: 1px;
+}
+
+// Empty state
+.empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--mb-text-muted);
+  font-size: 13px;
+}
+
+// Footer
+.footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--mb-border-default);
+  background: var(--mb-bg-subtle);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.footerHint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--mb-text-muted);
+}
+
+.footerKbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  min-width: 20px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mb-bg-default);
+  border: 1px solid var(--mb-border-strong);
+  border-radius: 0;
+  font-weight: 600;
+  color: var(--mb-text-secondary);
+}
+
+// Overlay — a scrim, correct in both themes.
+.overlay {
+  background: var(--mb-overlay-bg);
+}
+
+// Inner modal positioning
+.inner {
+  padding-top: 12vh;
+  align-items: flex-start;
+}

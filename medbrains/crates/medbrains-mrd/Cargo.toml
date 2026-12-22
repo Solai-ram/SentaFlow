@@ -1,0 +1,36 @@
+[package]
+name = "medbrains-mrd"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-platform = { path = "../medbrains-platform" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-notifications = { path = "../medbrains-notifications" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+medbrains-authz = { path = "../medbrains-authz" }
+medbrains-db-migrations = { path = "../medbrains-db-migrations" }
+medbrains-db-topology = { path = "../medbrains-db-topology" }
+medbrains-opd = { path = "../medbrains-opd" }
+jsonwebtoken = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

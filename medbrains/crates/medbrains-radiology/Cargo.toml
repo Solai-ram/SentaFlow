@@ -1,0 +1,36 @@
+[package]
+name = "medbrains-radiology"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-notifications = { path = "../medbrains-notifications" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-outbox = { path = "../medbrains-outbox" }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-mbz = { path = "../medbrains-mbz" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-authz = { path = "../medbrains-authz" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+getrandom = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

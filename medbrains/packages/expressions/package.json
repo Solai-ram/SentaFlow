@@ -1,0 +1,27 @@
+{
+  "name": "@medbrains/expressions",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@medbrains/types": "workspace:*",
+    "expr-eval-fork": "^3.0.3",
+    "handlebars": "^4.7.9",
+    "json-logic-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.5"
+  }
+}

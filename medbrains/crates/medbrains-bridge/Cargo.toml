@@ -1,0 +1,61 @@
+[package]
+name = "medbrains-bridge"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "MedBrains device bridge runtime — connects medical devices to MedBrains HMS"
+
+[[bin]]
+name = "medbrains-bridge"
+path = "src/main.rs"
+
+[dependencies]
+medbrains-adapter-sdk = { path = "../medbrains-adapter-sdk" }
+
+# Async
+tokio = { version = "1.54.1", features = ["full"] }
+
+# HTTP client (for MedBrains API calls)
+reqwest = { workspace = true }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Config
+toml = "0.8"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Crypto
+
+# SQLite buffer
+rusqlite = { version = "0.41", features = ["bundled"] }
+
+# Print payloads arrive base64-encoded
+base64 = "0.22"
+
+# Time
+time = { workspace = true, features = ["macros", "parsing", "serde"] }
+
+# UUID
+uuid = { version = "1", features = ["v4", "serde"] }
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+
+# Hostname detection
+hostname = "0.4"
+
+# Error handling
+anyhow = "1"
+
+# Hybrid transport (Headscale tailnet + WSS fallback to bridge-ingress)
+async-trait = { workspace = true }
+url = { workspace = true }
+
+[lints]
+workspace = true

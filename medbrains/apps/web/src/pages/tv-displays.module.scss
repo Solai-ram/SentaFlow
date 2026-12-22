@@ -1,0 +1,138 @@
+.displayWorkspace {
+  gap: var(--mantine-spacing-md);
+}
+
+.displayCommandBar {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + var(--mantine-spacing-xs));
+  z-index: 12;
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.displayCommandActions {
+  justify-content: flex-end;
+}
+
+.displayGrid {
+  align-items: flex-start;
+}
+
+.displayMain {
+  min-width: 0;
+}
+
+.displayTabsList {
+  padding: 6px;
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+
+  :global(.mantine-Tabs-tab) {
+    border-radius: var(--mantine-radius-sm);
+    font-weight: 600;
+  }
+}
+
+.displayRail {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + 148px);
+  max-height: calc(100dvh - var(--app-shell-header-height, 52px) - 164px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--mb-card-bg);
+}
+
+.railMetric {
+  min-height: 70px;
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mb-bg-subtle);
+}
+
+.queueMetricGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(150px, 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+.queueMetric {
+  min-height: 96px;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+}
+
+.queueLane {
+  min-height: 156px;
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+}
+
+.generatePanel {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mb-brand-emphasis);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-state-primary-12);
+}
+
+.queueToolbar {
+  padding: var(--mantine-spacing-xs) 0;
+}
+
+.launchRow {
+  padding: var(--mantine-spacing-xs) 0;
+  border-bottom: 1px solid var(--mb-border-subtle);
+}
+
+.launchRow:last-child {
+  border-bottom: 0;
+}
+
+.tokenFormField {
+  flex: 1 1 220px;
+  min-width: min(100%, 220px);
+}
+
+.tokenPriorityField {
+  flex: 0 1 190px;
+  min-width: min(100%, 170px);
+}
+
+.tokenSubmitButton {
+  align-self: flex-end;
+}
+
+@media (max-width: 1100px) {
+  .queueMetricGrid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 992px) {
+  .displayCommandBar,
+  .displayRail {
+    position: static;
+    max-height: none;
+  }
+
+  .displayCommandActions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .queueMetricGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .tokenSubmitButton {
+    width: 100%;
+  }
+}

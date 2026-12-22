@@ -1,0 +1,45 @@
+// Signature Spectrum alert — reference style: a solid tone icon circle, a clean
+// rounded surface card, hairline border, ink title + secondary message. Tone
+// colour comes from Mantine's --alert-color.
+.alert {
+  --tone: var(--alert-color, var(--mb-brand));
+
+  border: 1px solid var(--mb-border);
+  border-radius: 0;
+  background: var(--mb-bg-default) !important;
+  padding: 14px 15px;
+  box-shadow: var(--mb-shadow-sm);
+
+  // Solid tone icon circle; the glyph takes the surface colour (contrasts in both schemes).
+  :global(.mantine-Alert-icon) {
+    width: 24px;
+    height: 24px;
+    margin-right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--tone);
+    color: var(--mb-surface);
+    flex-shrink: 0;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+
+  :global(.mantine-Alert-title) {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--mb-text-primary);
+    margin-bottom: 1px;
+  }
+
+  :global(.mantine-Alert-message) {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--mb-text-secondary);
+  }
+}

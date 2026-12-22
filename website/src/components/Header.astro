@@ -1,0 +1,224 @@
+---
+import { SITE } from "../consts";
+import { CAMP_PAGES } from "../data/camp-pages";
+import { COMPARE_PAGES } from "../data/compare-pages";
+import { MODULE_PAGES } from "../data/modules";
+import { TOKEN_PAGES } from "../data/token-pages";
+
+interface Props {
+  /** White bar for light pages (the blog). */
+  light?: boolean;
+}
+const { light = false } = Astro.props;
+
+const page = (p: { slug: string; eyebrow: string }) => ({ href: `/${p.slug}`, label: p.eyebrow });
+const bySlug = (slug: string) => {
+  const p = [...MODULE_PAGES, ...CAMP_PAGES, ...TOKEN_PAGES].find((m) => m.slug === slug);
+  if (!p) throw new Error(`Header: no page ${slug}`);
+  return page(p);
+};
+const SOLUTIONS = [
+  {
+    label: "By facility",
+    links: ["hospital-management-software", "clinic-management-software", "health-camp-software"].map(bySlug),
+  },
+  {
+    label: "By need",
+    links: [
+      ...["hospital-billing-software", "pharmacy-management-software", "lab-management-software",
+        "opd-queue-management", "hospital-marketing-software"].map(bySlug),
+      { href: "/#ai", label: "AI-native clinical tools" },
+      { href: "/ai-and-data-safety", label: "AI and data safety" },
+      { href: "/trust", label: "Trust Center" },
+      { href: "/benchmarks", label: "Rust benchmarks" },
+      { href: "/os", label: "MedBrains OS" },
+    ],
+  },
+  {
+    label: "Compare & guides",
+    links: [
+      { href: "/compare", label: "Compare vs Marg, CrelioHealth & HMS" },
+      ...COMPARE_PAGES.map(page),
+    ],
+  },
+];
+---
+
+<header class:list={["header", { light }]} data-nosnippet>
+  <div class="wrap bar">
+    <a class="brand" href="/" aria-label={`${SITE.brand} home`}>
+      <img src="/logo/medbrains-mark.svg" alt="" width="32" height="32" />
+      <span>{SITE.brand}</span>
+    </a>
+    <nav id="site-nav" class="nav" aria-label="Main">
+      <div class="sol">
+        <button type="button" class="sol-btn" aria-expanded="false" aria-controls="sol-panel">Solutions <span class="chev" aria-hidden="true"></span></button>
+        <div id="sol-panel" class="sol-panel">
+          {SOLUTIONS.map((g) => (
+            <div class="group">
+              <p>{g.label}</p>
+              {g.links.map((l) => <a href={l.href}>{l.label}</a>)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <a href="/#modules">Modules</a>
+      <a href="/benchmarks">Benchmarks</a>
+      <a href="/compare">Compare</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/trust">Trust</a>
+      <a href="/download">Download</a>
+      <a href="/blog">Blog</a>
+      <a class="nav-signin" href={SITE.signIn}>Sign in</a>
+    </nav>
+    <button type="button" class="theme-btn" data-theme-toggle aria-label="Switch to dark theme" title="Toggle light / dark theme">
+      <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+      <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" /></svg>
+    </button>
+    <a class="signin" href={SITE.signIn}>Sign in</a>
+    <a class="btn btn-primary cta" href="/#demo">Book a demo</a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+      <span aria-hidden="true"></span>
+    </button>
+  </div>
+</header>
+
+<script>
+  // Solutions dropdown (desktop) and the whole menu (below 1200px): a button with
+  // aria-expanded, Escape closes and returns focus, a click outside closes.
+  const pairs = [".sol-btn", ".menu-btn"].map((sel) => {
+    const btn = document.querySelector<HTMLButtonElement>(sel);
+    const panel = btn && document.getElementById(btn.getAttribute("aria-controls") ?? "");
+    return btn && panel ? { btn, panel } : null;
+  }).filter((p) => p !== null);
+  const set = (p: { btn: HTMLButtonElement; panel: HTMLElement }, open: boolean) => {
+    p.btn.setAttribute("aria-expanded", String(open));
+    p.panel.classList.toggle("open", open);
+  };
+  for (const p of pairs) {
+    p.btn.addEventListener("click", () => set(p, p.btn.getAttribute("aria-expanded") !== "true"));
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    for (const p of pairs) {
+      if (p.btn.getAttribute("aria-expanded") === "true") { set(p, false); p.btn.focus(); }
+    }
+  });
+  document.addEventListener("click", (e) => {
+    for (const p of pairs) {
+      const t = e.target as Node;
+      if (!p.btn.contains(t) && !p.panel.contains(t)) set(p, false);
+    }
+  });
+  // A link inside the menu (e.g. /#ai on the home page) closes it.
+  for (const p of pairs) p.panel.addEventListener("click", (e) => { if ((e.target as Element).closest("a")) set(p, false); });
+
+  // Theme switcher: Light default, Neutral Carbon Dark on toggle, persisted cleanly.
+  const themeBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+  const syncThemeLabel = (theme: "light" | "dark") => {
+    if (!themeBtn) return;
+    themeBtn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+    themeBtn.setAttribute("aria-pressed", String(theme === "dark"));
+  };
+  syncThemeLabel(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  themeBtn?.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("mb-site-theme", next); } catch {}
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "dark" ? "#111315" : "#ffffff");
+    syncThemeLabel(next);
+  });
+</script>
+
+<style lang="scss">
+  @use "../styles/mixins" as *;
+
+  .header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgb(255 255 255 / 92%); backdrop-filter: saturate(160%) blur(14px);
+    border-bottom: 1px solid var(--border); color: var(--text);
+  }
+  :global(html[data-theme="dark"]) .header {
+    background: rgb(17 19 21 / 92%);
+  }
+  .bar { display: flex; align-items: center; gap: 22px; height: 64px; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    font-family: var(--display); font-weight: 900; font-size: 1.15rem; letter-spacing: -.02em; color: var(--text);
+  }
+  .nav { display: flex; align-items: center; gap: 20px; margin-left: auto; font-size: .92rem; }
+  .nav a, .sol-btn { text-decoration: none; color: var(--text-2); white-space: nowrap; font-weight: 500; }
+  .nav a:hover, .sol-btn:hover { color: var(--text); }
+  .nav-signin { display: none; }
+  .theme-btn {
+    display: inline-grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0;
+    border: 1px solid var(--border); border-radius: 6px; background: var(--bg-raised); color: var(--text);
+    cursor: pointer; transition: border-color .15s ease, background .15s ease;
+  }
+  .theme-btn:hover { border-color: var(--blue); }
+  .theme-btn .icon-sun { display: none; }
+  :global(html[data-theme="dark"]) .theme-btn .icon-moon { display: none; }
+  :global(html[data-theme="dark"]) .theme-btn .icon-sun { display: block; }
+  .sol { position: relative; }
+  .sol-btn {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0;
+    border: 0; background: none; font: inherit; cursor: pointer;
+  }
+  .chev {
+    width: 7px; height: 7px; margin-top: -4px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+    rotate: 45deg; transition: rotate .2s ease, margin .2s ease;
+  }
+  .sol-btn[aria-expanded="true"] .chev { rotate: 225deg; margin-top: 4px; }
+  .sol-panel {
+    display: none; position: absolute; top: calc(100% + 14px); left: -24px; z-index: 60;
+    grid-template-columns: repeat(3, max-content); gap: 32px; padding: 22px 26px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+  }
+  .sol-panel.open { display: grid; }
+  .group { display: grid; gap: 10px; align-content: start; }
+  .group p { margin: 0 0 2px; font: 600 .7rem var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--link); }
+  .menu-btn {
+    display: none; width: 38px; height: 38px; flex-shrink: 0; padding: 0; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg-raised); color: var(--text); cursor: pointer; place-items: center;
+    span, span::before, span::after { display: block; width: 16px; height: 2px; background: currentColor; border-radius: 2px; }
+    span { position: relative; }
+    span::before, span::after { content: ""; position: absolute; left: 0; }
+    span::before { top: -5px; }
+    span::after { top: 5px; }
+  }
+  .signin { color: var(--text); text-decoration: none; font-size: .92rem; font-weight: 600; }
+  .signin:hover { color: var(--blue); }
+  .cta { min-height: 38px; padding: 0 16px; font-size: .88rem; border-radius: 6px; box-shadow: none; }
+  .signin, .cta { white-space: nowrap; }
+  .brand { white-space: nowrap; flex-shrink: 0; }
+  @include below(sm) {
+    .bar { gap: 10px; }
+    .brand { font-size: 1rem; gap: 8px; }
+    .signin { font-size: .86rem; }
+    .cta { padding: 0 12px; font-size: .84rem; }
+  }
+  @media (max-width: 360px) { .brand span { display: none; } }
+  @include below(nav) {
+    .theme-btn { margin-left: auto; }
+    .menu-btn { display: grid; }
+    .nav {
+      display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0;
+      flex-direction: column; align-items: stretch; gap: 0; padding: 8px 24px 24px;
+      max-height: calc(100dvh - 64px); overflow-y: auto;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+    }
+    .nav.open { display: flex; }
+    .nav > a { padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .sol-btn { display: none; }
+    .sol-panel {
+      display: grid; position: static; grid-template-columns: 1fr; gap: 20px; padding: 16px 0;
+      background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none;
+    }
+    .group a { padding: 6px 0; }
+  }
+  @media (max-width: 400px) {
+    .signin { display: none; }
+    .nav-signin { display: block; }
+  }
+</style>

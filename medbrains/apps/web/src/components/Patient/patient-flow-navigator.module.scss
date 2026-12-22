@@ -1,0 +1,29 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--mantine-color-gray-3);
+  background: var(--mantine-color-body);
+}
+
+.wrapper[data-compact] {
+  padding: 10px 24px;
+}
+
+.header {
+  min-height: 20px;
+}
+
+.flowItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.flowItem > :first-child {
+  max-width: 118px;
+}

@@ -1,0 +1,112 @@
+---
+import { DEMO_SANDBOX } from "../consts";
+import ProductComposite from "./ProductComposite.astro";
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="grid-bg" aria-hidden="true"></div>
+
+  <div class="wrap copy">
+    <p class="badge">
+      <span class="live-dot"></span>
+      <span>Open Source · Rust · Local-First AI · NABH &amp; ABDM</span>
+    </p>
+    <h1 id="hero-title">
+      <span class="kind">AI-Native Hospital Operating System</span>
+      The whole hospital.<br /><span class="grad">Built in Rust.</span>
+    </h1>
+    <p class="lede">
+      One compiled binary. One PostgreSQL 17 database. Clinician-safe local AI that runs OPD, IPD,
+      lab, pharmacy, GST billing, biomedical devices and patient apps — with zero vendor lock-in.
+    </p>
+    <div class="actions">
+      <a class="btn btn-primary" href={DEMO_SANDBOX.url} target="_blank" rel="noopener noreferrer">
+        Try Live Sandbox <span aria-hidden="true">→</span>
+      </a>
+      <a class="btn btn-ghost" href="#demo">Book a hospital walkthrough</a>
+      <a class="btn btn-subtle" href="/pricing">View Per-Bed Pricing</a>
+    </div>
+    <p class="sandbox-hint">
+      <code>app.medbrains.in</code> · Hospital Code <code>{DEMO_SANDBOX.hospitalCode}</code> · Instant light-mode sandbox, no signup
+    </p>
+  </div>
+
+  <div class="wrap stage">
+    <svg class="ecg" viewBox="0 0 1600 200" preserveAspectRatio="none" aria-hidden="true">
+      <path class="trace ghost" d="M0 120 H360 L385 120 L400 60 L418 170 L436 30 L456 140 L470 120 H900 L925 120 L940 60 L958 170 L976 30 L996 140 L1010 120 H1600" />
+      <path class="trace live" d="M0 120 H360 L385 120 L400 60 L418 170 L436 30 L456 140 L470 120 H900 L925 120 L940 60 L958 170 L976 30 L996 140 L1010 120 H1600" />
+    </svg>
+    <ProductComposite />
+  </div>
+</section>
+
+<style lang="scss">
+  @use "../styles/mixins" as *;
+
+  .hero {
+    position: relative; overflow: hidden; color: var(--text);
+    background:
+      radial-gradient(1000px 460px at 72% -12%, rgb(15 98 254 / 10%), transparent 60%),
+      radial-gradient(700px 420px at 8% 22%, rgb(66 190 101 / 8%), transparent 60%),
+      radial-gradient(640px 380px at 96% 72%, rgb(133 27 127 / 7%), transparent 60%),
+      var(--bg);
+    padding: 76px 0 0;
+  }
+  :global(html[data-theme="dark"]) .hero {
+    background:
+      radial-gradient(1100px 540px at 70% -10%, rgb(15 98 254 / 22%), transparent 60%),
+      radial-gradient(760px 460px at 0% 30%, rgb(66 190 101 / 10%), transparent 60%),
+      radial-gradient(680px 400px at 100% 75%, rgb(133 27 127 / 18%), transparent 60%),
+      var(--bg);
+  }
+  .grid-bg {
+    position: absolute; inset: 0; opacity: .55;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse at 50% 25%, #000 22%, transparent 72%);
+  }
+  .ecg { position: absolute; left: 50%; translate: -50% 0; top: -120px; width: 100vw; height: 200px; pointer-events: none; }
+  .trace { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+  .ghost { stroke: rgb(66 190 101 / 16%); }
+  .live {
+    stroke: var(--pulse); filter: drop-shadow(0 0 6px rgb(66 190 101 / 55%));
+    stroke-dasharray: 260 2400; animation: sweep 4.2s linear infinite;
+  }
+  @keyframes sweep { from { stroke-dashoffset: 260; } to { stroke-dashoffset: -2400; } }
+  .copy { position: relative; text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 10px; margin: 0 0 24px;
+    padding: 7px 14px; border-radius: 6px; font-family: var(--mono); font-size: .74rem;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--text-2);
+    border: 1px solid var(--border); background: var(--bg-raised);
+  }
+  h1 {
+    font-family: var(--display); font-weight: 900; letter-spacing: -.035em;
+    font-size: clamp(2.5rem, 6.8vw, 5.4rem); line-height: 1; margin: 0 0 22px; color: var(--text);
+  }
+  .kind {
+    display: block; margin-bottom: 14px; font: 600 clamp(.9rem, 1.4vw, 1.05rem) var(--mono);
+    letter-spacing: .04em; text-transform: uppercase; color: var(--purple);
+  }
+  :global(html[data-theme="dark"]) .kind { color: var(--sky); }
+  .grad {
+    color: var(--text); padding-bottom: .05em;
+    background: linear-gradient(90deg, var(--blue), var(--purple)) no-repeat 0 100% / 100% .09em;
+  }
+  .lede { font-size: clamp(1.04rem, 1.5vw, 1.24rem); color: var(--text-2); max-width: 62ch; margin: 0 auto 32px; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .actions .btn { border-radius: 6px; }
+  .btn-subtle {
+    border: 1px solid transparent; color: var(--link); background: transparent;
+    &:hover { background: var(--bg-raised); border-color: var(--border); }
+  }
+  .sandbox-hint {
+    margin: 18px 0 0; font-size: .85rem; color: var(--text-muted);
+    code {
+      font-family: var(--mono); font-size: .8rem; padding: 2px 6px; border-radius: 4px;
+      background: var(--bg-raised); border: 1px solid var(--border); color: var(--text);
+    }
+  }
+  .stage { position: relative; margin-top: 64px; }
+</style>

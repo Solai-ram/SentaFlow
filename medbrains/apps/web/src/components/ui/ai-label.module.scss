@@ -1,0 +1,117 @@
+// Carbon AI Label — a small slug whose border + "AI" glyph carry the reserved
+// blue→purple AI gradient (--mb-gradient-ai). Layout only here; colour comes
+// from theme tokens.
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  line-height: 1;
+  vertical-align: middle;
+  border-radius: 0; // Carbon sharp corner
+  border: 1px solid transparent;
+}
+
+.ai {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-family: var(--mb-font-mono, monospace);
+  color: var(--mb-text-primary);
+}
+
+// ── Variants ──────────────────────────────────────────────
+// gradient (default): gradient border + gradient "AI" glyph.
+.gradient {
+  background:
+    linear-gradient(var(--mb-bg-default), var(--mb-bg-default)) padding-box,
+    var(--mb-gradient-ai) border-box;
+
+  .ai {
+    background: var(--mb-gradient-ai-text);
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+  }
+}
+
+// outline: neutral hairline border, ink glyph.
+.outline {
+  border-color: var(--mb-border);
+  background: var(--mb-bg-default);
+}
+
+// filled: solid on-surface fill, surface glyph (inverse / dark surfaces).
+.filled {
+  border-color: transparent;
+  background: var(--mb-text-primary);
+
+  .ai {
+    color: var(--mb-surface);
+  }
+}
+
+// active: brand-accent border (selected / focused).
+.active {
+  border-color: var(--mb-brand);
+  background: var(--mb-bg-default);
+}
+
+.text {
+  font-size: 0.78em;
+  color: var(--mb-text-secondary);
+}
+
+.static {
+  display: inline-flex;
+}
+
+.trigger {
+  display: inline-flex;
+  cursor: pointer;
+  border-radius: 0;
+  transition: filter 120ms ease;
+
+  &:hover {
+    filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--mb-brand-purple) 35%, transparent));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mb-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.popHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+// Size scale (slug height + glyph size).
+.xs {
+  height: 18px;
+  font-size: 11px;
+}
+.sm {
+  height: 22px;
+  font-size: 12px;
+}
+.md {
+  height: 28px;
+  font-size: 14px;
+}
+.lg {
+  height: 34px;
+  font-size: 16px;
+}
+.xl {
+  height: 40px;
+  font-size: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger {
+    transition: none;
+  }
+}

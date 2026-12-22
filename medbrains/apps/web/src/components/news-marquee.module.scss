@@ -1,0 +1,111 @@
+// Header medical-news ticker — a leading topic chip + a vertical fold rotator
+// that flips through one live headline at a time.
+.marquee {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  width: 360px;
+  height: 100%;
+}
+
+// 3D stage — gives the fold its perspective and clips the rotating headline.
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  perspective: 600px;
+}
+
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mb-text-secondary);
+  text-decoration: none;
+  transform-origin: top center;
+  backface-visibility: hidden;
+  animation: fold-in 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fold:hover,
+.fold:focus-visible {
+  color: var(--mb-interactive);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  // Brand-purple news dot (the ECG beat accent; paired with the headline text).
+  background: var(--mb-brand-purple);
+}
+
+// ── Hover card: full article heading (blue) + readable snippet + source ──
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
+.cardDate {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--mb-text-muted);
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+}
+
+.cardDivider {
+  height: 1px;
+  margin: 10px 0;
+  background: var(--mb-border-default);
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--mb-interactive);
+}
+
+.cardDesc {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mb-text-secondary);
+}
+
+// Fold the next headline down from the top, like a flip-board row.
+@keyframes fold-in {
+  0% {
+    transform: rotateX(-90deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold {
+    animation: none;
+  }
+}

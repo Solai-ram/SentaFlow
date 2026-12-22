@@ -1,0 +1,13 @@
+[project]
+name = "medbrains"
+version = "0.1.0"
+description = "Scripts for MedBrains (feature tracker, news ingest, code search)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "cocoindex>=1.0.10",
+    "feedparser>=6.0.12",
+    "newspaper4k>=0.9.5",
+    "openpyxl>=3.1.5",
+    "psycopg[binary]>=3.3.4",
+]

@@ -1,0 +1,195 @@
+// ─── DataTable — sticky header + enhanced visuals ───
+
+.card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-color: var(--mb-border-subtle);
+  background: var(--mb-table-bg);
+  box-shadow: var(--mb-float-shadow);
+}
+
+.toolbar {
+  position: relative;
+  background: var(--mb-table-toolbar-bg);
+  border-bottom: 1px solid var(--mb-table-border);
+  color: var(--mb-text-body);
+}
+
+.toolbarContent {
+  min-width: 0;
+  color: var(--mb-text-secondary);
+}
+
+.tableActions {
+  margin-left: auto;
+}
+
+.tableWrapper {
+  overflow: auto;
+  max-height: calc(100vh - 280px);
+}
+
+.tableWrapper[data-virtualized="true"] {
+  contain: layout paint;
+  will-change: scroll-position;
+  // The window swaps rows above the viewport on every scroll. Scroll anchoring
+  // answers each swap by moving scrollTop, which swaps the rows back: the
+  // table scrolled itself between two offsets until React gave up.
+  overflow-anchor: none;
+}
+
+.tableWrapper[data-density="compact"] {
+  font-size: var(--mantine-font-size-xs);
+}
+
+.tableWrapper[data-density="comfortable"] {
+  font-size: var(--mantine-font-size-md);
+}
+
+.virtualSpacerCell {
+  padding: 0;
+  border: 0;
+  line-height: 0;
+}
+
+.virtualRow {
+  contain: layout paint;
+
+  > td {
+    height: inherit;
+  }
+}
+
+.stickyHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-shadow: 0 1px 0 var(--mb-table-border);
+}
+
+.columnHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.columnIcon {
+  color: var(--mb-table-header-text);
+  opacity: 0.82;
+  flex-shrink: 0;
+}
+
+.footerCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-table-text-muted);
+}
+
+// ─── Bolder console restyle ───
+
+// Tinted, weightier header band with a clear bottom rule + column rules.
+.stickyHead th {
+  background: var(--mb-bg-subtle);
+  color: var(--mb-text-secondary);
+  font-weight: 600;
+  border-bottom: 2px solid var(--mb-border);
+  border-right: 1px solid var(--mb-border-subtle);
+}
+
+.stickyHead th:last-child {
+  border-right: 0;
+}
+
+// Gridlines: every body cell carries a hairline bottom + right rule so the
+// table reads as a true grid (Carbon "bordered" data table).
+.tableWrapper tbody td {
+  border-bottom: 1px solid var(--mb-border-subtle);
+  border-right: 1px solid var(--mb-border-subtle);
+}
+
+.tableWrapper tbody td:last-child {
+  border-right: 0;
+}
+
+// Row affordances: smooth hover, distinct selected tint.
+.tableWrapper tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.tableWrapper tbody tr:hover {
+  background: var(--mb-bg-subtle);
+}
+
+.tableWrapper tbody tr[data-selected] {
+  background: var(--mb-selected-row-bg);
+}
+
+.tableWrapper tbody tr[data-selected]:hover {
+  background: var(--mb-selected-row-bg-hover);
+}
+
+// Sortable headers — pointer + hover, with idle/active sort glyphs.
+.sortableHeader {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sortableHeader:hover {
+  background: var(--mb-bg-default);
+  color: var(--mb-text-body);
+}
+
+// Keyboard-operable sort control — fills the header cell, inherits type, shows
+// a visible focus ring.
+.sortButton {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--mb-brand);
+  outline-offset: -2px;
+}
+
+.sortIconIdle {
+  margin-left: 3px;
+  vertical-align: middle;
+  opacity: 0.4;
+}
+
+.sortIconActive {
+  margin-left: 3px;
+  vertical-align: middle;
+  color: var(--mb-accent-primary);
+}
+
+// Selection checkbox column — narrow, centred.
+.selectCell {
+  width: 40px;
+  padding-left: 8px;
+  padding-right: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+// Bulk selection strip.
+.bulkBar {
+  background: var(--mb-selected-row-bg);
+  border-bottom: 1px solid var(--mb-border);
+}
+
+.bulkCount {
+  color: var(--mb-accent-primary);
+}
+
+// A row that opens takes keyboard focus, and shows it (WCAG 2.4.7 / 2.4.13).
+:global(tr[data-clickable="true"]:focus-visible) {
+  outline: 2px solid var(--mb-brand);
+  outline-offset: -2px;
+}

@@ -1,0 +1,31 @@
+[package]
+name = "medbrains-nhcx-callback"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-doctor-payouts = { path = "../medbrains-doctor-payouts" }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+sqlx = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+tracing = { workspace = true }
+medbrains-crypto = { path = "../medbrains-crypto" }
+medbrains-outbox = { path = "../medbrains-outbox", features = ["nhcx"] }
+base64 = { workspace = true }
+reqwest = { workspace = true }
+
+[dev-dependencies]
+medbrains-fhir = { path = "../medbrains-fhir" }
+
+[lints]
+workspace = true

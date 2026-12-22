@@ -1,0 +1,37 @@
+.soapSection {
+  padding: 12px 14px;
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) 0;
+  background: var(--mb-card-bg);
+  border-top: 1px solid var(--mb-border-subtle);
+  border-right: 1px solid var(--mb-border-subtle);
+  border-bottom: 1px solid var(--mb-border-subtle);
+  transition: box-shadow 0.2s ease;
+
+  &:focus-within {
+    box-shadow: var(--mantine-shadow-xs);
+  }
+}
+
+/* An earlier visit as a card in both schemes; the doubled class outranks Mantine's fills. */
+.earlierNote.earlierNote {
+  background: var(--mb-card-bg);
+  border: 1px solid var(--mb-border-subtle);
+}
+
+.sectionSummary {
+  min-height: 150px;
+  padding: 12px;
+  border-top: 3px solid transparent;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-bg-subtle);
+  border-right: 1px solid var(--mb-border-subtle);
+  border-bottom: 1px solid var(--mb-border-subtle);
+  border-left: 1px solid var(--mb-border-subtle);
+}
+
+/* Save state and Sign, set apart under the sections they act on. */
+.actionBar {
+  padding-top: var(--mantine-spacing-sm);
+  border-top: 1px solid var(--mb-border-subtle);
+}

@@ -1,0 +1,29 @@
+[package]
+name = "medbrains-lab"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-health-services = { path = "../medbrains-health-services" }
+medbrains-notifications = { path = "../medbrains-notifications" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-platform = { path = "../medbrains-platform" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-tokens = { path = "../medbrains-tokens" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-doctor-payouts = { path = "../medbrains-doctor-payouts" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

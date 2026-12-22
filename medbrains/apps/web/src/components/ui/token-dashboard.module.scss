@@ -1,0 +1,144 @@
+// Module-agnostic token board — a large "Now serving" hero leads, a compact
+// "Up next" grid follows. Flat Carbon, display-friendly, theme tokens only.
+.board {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  border-bottom: 1px solid var(--mb-border-default);
+  padding-bottom: 8px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--mb-text-primary);
+}
+
+.empty {
+  padding: 40px 0;
+  font-size: 13px;
+}
+
+// Eyebrow section label.
+.sectionLabel {
+  font-family: var(--mb-font-mono, "IBM Plex Mono", monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mb-text-secondary);
+  margin-bottom: 8px;
+}
+
+// ── Now serving (hero) ──
+.hero {
+  position: relative;
+  border: 1px solid var(--mb-brand-emphasis);
+  border-left-width: 4px;
+  border-radius: 0;
+  background: var(--mb-brand-bg);
+  padding: 16px 20px;
+  min-height: 116px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.heroToken {
+  font-size: 52px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-brand-fg);
+}
+
+.heroPrimary {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--mb-text-primary);
+}
+
+.heroMeta {
+  font-size: 13px;
+}
+
+// ── Up next (compact) ──
+.card {
+  border: 1px solid var(--mb-border-default);
+  border-radius: 0;
+  background: var(--mb-bg-default);
+  padding: 12px 14px;
+}
+
+.token {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--mb-text-primary);
+}
+
+.meta {
+  font-size: 12px;
+}
+
+// ── Display / TV variant — scale everything up for across-the-room reading ──
+.displayScale {
+  gap: 28px;
+
+  .title {
+    font-size: 30px;
+  }
+
+  .sectionLabel {
+    font-size: 16px;
+    letter-spacing: 0.16em;
+    margin-bottom: 14px;
+  }
+
+  .hero {
+    min-height: 220px;
+    border-left-width: 8px;
+    padding: 28px 36px;
+    gap: 14px;
+  }
+
+  .heroToken {
+    font-size: 120px;
+    letter-spacing: -0.02em;
+  }
+
+  .heroPrimary {
+    font-size: 34px;
+  }
+
+  .heroMeta {
+    font-size: 22px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .card {
+    padding: 20px 22px;
+  }
+
+  .token {
+    font-size: 56px;
+  }
+
+  .meta {
+    font-size: 20px;
+  }
+}
+
+// The token sections are lists (for screen readers); layout only, no bullets.
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

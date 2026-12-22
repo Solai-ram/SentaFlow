@@ -1,0 +1,591 @@
+# End-to-end journeys: the Playwright suite in medbrains/apps/web/e2e, run against a real
+# server and a real PostgreSQL on the runner (no Docker, per the OS rule).
+#
+# When it runs: every merge group (the queue tests each queued pull request once, on the
+# branch it would merge as), pushes to main and release/**, the nightly, a manual run, and a
+# pull request only while it carries the `run-e2e` label. A pull request without the label
+# still starts this workflow and skips every job, so a required check here reports as passing
+# instead of waiting for ever (a workflow that never starts leaves its checks pending).
+#
+# Report-only. Journeys that have never run in CI are expected to fail at first; the run
+# shows them (PR check + summary comment + HTML report artifact) without blocking a merge.
+# Make it a required check only once its failures are paid down — the owner's call.
+#
+# One job builds the server; the shards download that binary, so the suite (~2,000 tests)
+# is split across machines without compiling the server once per shard. The shards are cut
+# by measured duration (scripts/e2e_shards.py, apps/web/e2e/timings.json), not by test count.
+#
+# A pull request or merge group runs only the projects its changed paths need (scripts/e2e_select.py,
+# apps/web/e2e/path-projects.json; an unknown path runs everything, a docs-only change runs
+# nothing). Pushes to main and release/**, the nightly and a manual run take every project.
+# The build restores the dependency cache ci.yml's "Rust tests: build" job saves (same key and dev
+# profile), so a warm build compiles only the workspace crates.
+#
+# The server is a debug build, so the e2e seed route (/api/debug/e2e/canonical-fixtures) is
+# on and the first administrator is the dev seed's admin/admin123. Every shard has its own
+# database. Every row is synthetic; no patient data exists on the runner.
+
+name: E2E
+
+on:
+  pull_request:
+    # `labeled`: adding `run-e2e` starts the suite without a push.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    branches: [main, 'release/**', 'hotfix/**']
+  # A merge queue tests each queued pull request on a temporary branch and reads the required
+  # checks from this event; without it they never report and the queue stalls.
+  merge_group:
+  push:
+    branches: [main, 'release/**']
+  schedule:
+    # Nightly on the default branch.
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  # Any other label starts a run that skips every job; it gets a group of its own so it does
+  # not cancel a suite in flight. A merge-group run is never cancelled (its ref is its own).
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}${{
+    github.event.action == 'labeled' && github.event.label.name != 'run-e2e' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: true
+
+jobs:
+  select:
+    # A pull request runs the suite only when asked: it is not a draft and carries `run-e2e`
+    # (on a label event, only when that is the label just added). Every job below needs this
+    # one, so they skip with it.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       ((github.event.action == 'labeled' && github.event.label.name == 'run-e2e') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'run-e2e'))))
+    name: Choose the projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      projects: ${{ steps.pick.outputs.projects }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          # A merge group's base is its parent commit: the base branch, or the group ahead.
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          if [ "$EVENT" = schedule ]; then
+            last_sha=$(curl -fsSL https://raw.githubusercontent.com/medbrains/tests/main/last-sha.txt 2>/dev/null | tr -d '[:space:]' || true)
+            [ -n "$last_sha" ] || last_sha=$(curl -fsSL https://api.github.com/repos/medbrains/tests/commits/main 2>/dev/null \
+              | jq -r '.commit.message // empty' | sed -nE 's/.*@([0-9a-f]{40}).*/\1/p' || true)
+            if [ -n "$last_sha" ] && [ "$last_sha" = "$SHA" ]; then
+              echo "::notice::main unchanged since last published test report ($SHA); skipping nightly run."
+              echo "projects=" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          python3 medbrains/scripts/e2e_select.py --check
+          # A diff that cannot be computed runs every project.
+          if { [ "$EVENT" = pull_request ] || [ "$EVENT" = merge_group ]; } \
+             && base=$(git merge-base "$BASE_SHA" "$HEAD_SHA") \
+             && git diff --name-only "$base" "$HEAD_SHA" > changed.txt; then
+            python3 medbrains/scripts/e2e_select.py select changed.txt > projects.txt
+          else
+            python3 medbrains/scripts/e2e_select.py all > projects.txt
+          fi
+          {
+            echo "### E2E projects for this run"
+            if [ -s projects.txt ]; then sed 's/^/- /' projects.txt; else echo "None: no changed path needs the suite."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "projects=$(sed 's/^/--project=/' projects.txt | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+  server:
+    needs: select
+    if: needs.select.outputs.projects != ''
+    name: Build the server
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Every tracked path under medbrains/ the server binary is compiled from. The step after
+      # the build fails if cargo names a file outside this list, so it cannot fall behind.
+      # pnpm-lock.yaml is here because medbrains-security-intel's build script reads it.
+      SERVER_INPUTS: >-
+        crates vendor Cargo.toml Cargo.lock rust-toolchain.toml .cargo .sqlx pnpm-lock.yaml
+        docs/openapi.json packages/privacy/dpdp-notice.json
+    defaults:
+      run:
+        working-directory: medbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A pull request that changes none of the server's inputs uses the binary the base
+      # branch's push built from the same files, and skips the 8 to 11 minute build
+      # (docs/decisions/2026-11-23-e2e-reuses-the-base-branch-server.md). `git rev-parse
+      # HEAD:path` is git's own hash of a file or of a whole folder.
+      - name: What the server is built from
+        id: inputs
+        run: |
+          hash=$(for p in $SERVER_INPUTS; do git rev-parse "HEAD:medbrains/$p"; done | sha256sum | cut -c1-40)
+          echo "key=${{ runner.os }}-e2e-server-$hash" >> "$GITHUB_OUTPUT"
+      # Restore only, and only on a pull request: a push builds its own (ci-release.yml's
+      # rule), and only a push saves, so a pull request can never write what another reads.
+      - name: A server the base branch built from the same files
+        id: built
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: medbrains/target/debug/medbrains-server
+          key: ${{ steps.inputs.outputs.key }}
+      - name: Free disk space
+        if: steps.built.outputs.cache-hit != 'true'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Rust toolchain
+        if: steps.built.outputs.cache-hit != 'true'
+        # rust-toolchain.toml pins the version.
+        run: rustup toolchain install
+      # Restore only: ci.yml's Rust tests build job owns this cache and saves it. A release branch
+      # push restores no cache another run wrote (ci-release.yml's rule).
+      - if: ${{ steps.built.outputs.cache-hit != 'true' && !startsWith(github.ref, 'refs/heads/release/') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            medbrains/target
+          # The same key as ci.yml's Rust tests build job, so a hit is the cache that job saved.
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('medbrains/rust-toolchain.toml') }}-${{ hashFiles('medbrains/Cargo.lock', 'medbrains/**/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-test-${{ hashFiles('medbrains/rust-toolchain.toml') }}-
+      # medbrains-printing links against CUPS.
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y libcups2-dev
+      - if: steps.built.outputs.cache-hit != 'true'
+        run: cargo build --locked -p medbrains-server --bin medbrains-server
+      # cargo's own list of the files the binary was compiled from. One outside SERVER_INPUTS
+      # would let a pull request that changes it reuse a server built without the change.
+      - name: Every file the server was built from is in the key
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+
+          keyed = os.environ["SERVER_INPUTS"].split()
+          stray = set()
+          for line in open("target/debug/medbrains-server.d"):
+              for path in re.split(r"(?<!\\) ", line.split(": ", 1)[1].strip()):
+                  rel = os.path.relpath(os.path.normpath(path))
+                  if rel.startswith("target/") or any(rel == k or rel.startswith(k + "/") for k in keyed):
+                      continue
+                  stray.add(rel)
+          for rel in sorted(stray):
+              print(f"::error::The server is built from medbrains/{rel}. Add it to SERVER_INPUTS in e2e.yml.")
+          raise SystemExit(1 if stray else 0)
+          PY
+      - name: Keep this server for pull requests that change none of its inputs
+        if: github.event_name == 'push' && steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: medbrains/target/debug/medbrains-server
+          key: ${{ steps.inputs.outputs.key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-server
+          path: medbrains/target/debug/medbrains-server
+          if-no-files-found: error
+          retention-days: 1
+
+  playwright:
+    needs: [select, server]
+    name: Playwright shard ${{ matrix.shard }}/6
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    defaults:
+      run:
+        working-directory: medbrains
+    env:
+      DATABASE_URL: postgres://medbrains:ci_only@localhost:5432/medbrains
+      # The specs that read or write rows no screen shows do it here (support/db.ts).
+      E2E_DATABASE_URL: postgres://medbrains:ci_only@localhost:5432/medbrains
+      E2E_BASE_URL: http://localhost:5173
+      E2E_BACKEND_URL: http://127.0.0.1:3000
+      # Workers per shard, each in a hospital of its own. The runner has four cores and also
+      # runs the server and Vite: with four workers, nine journeys timed out that pass locally.
+      E2E_WORKERS: "3"
+      # The Razorpay and Cashfree stand-ins the payment journeys start on these ports
+      # (e2e/journeys/support/razorpay.ts, cashfree.ts); the server below is pointed at them.
+      # Unset, those journeys skip, and the skip hid a broken step one for weeks (#6289).
+      E2E_RAZORPAY_MOCK_PORT: "47111"
+      E2E_CASHFREE_MOCK_PORT: "47112"
+      # Browser coverage (e2e/helpers/coverage.ts) for SonarCloud, which reads main's nightly;
+      # a PR or merge-group run skips the cost.
+      E2E_COVERAGE: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: System packages and PostgreSQL
+        run: bash scripts/ci_postgres.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-server
+          path: medbrains/bin
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Off on a release branch push (the expression); zizmor cannot read it.
+          cache: ${{ !startsWith(github.ref, 'refs/heads/release/') && 'pnpm' || '' }} # zizmor: ignore[cache-poisoning]
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # The packages the web app and the specs import are consumed built.
+      - run: pnpm turbo run build --filter=@medbrains/web^...
+      - name: Chromium for Playwright
+        run: pnpm --filter @medbrains/web exec playwright install --with-deps chromium
+
+      # Migrates, seeds the default tenant and its administrator, then serves on :3000.
+      # No CORS_ORIGIN: the server refuses a plain-HTTP one, and none is needed, since the
+      # browser reaches the API through the Vite proxy and Playwright's own requests.
+      - name: Start the server
+        env:
+          TRUSTED_PROXIES: 127.0.0.1/32,::1/128
+          RUST_LOG: info
+          # Stand-ins only, never a real provider: the card machine simulator and the two
+          # online providers' API bases, so the payment journeys run here.
+          MEDBRAINS_POS_SIMULATOR: "true"
+          RAZORPAY_API_BASE_OVERRIDE: http://127.0.0.1:${{ env.E2E_RAZORPAY_MOCK_PORT }}/v1
+          CASHFREE_API_BASE_OVERRIDE: http://127.0.0.1:${{ env.E2E_CASHFREE_MOCK_PORT }}/pg
+        run: |
+          chmod +x bin/medbrains-server
+          nohup bin/medbrains-server > server.log 2>&1 &
+          for _ in $(seq 1 300); do
+            curl -fsS http://127.0.0.1:3000/api/health > /dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          tail -200 server.log
+          # What the server was waiting on, if it was the database.
+          curl -sS http://127.0.0.1:3000/api/health || true
+          psql "$DATABASE_URL" -c "SELECT count(*) AS migrations_applied FROM _sqlx_migrations" || true
+          psql "$DATABASE_URL" -c "SELECT pid, state, wait_event_type, wait_event, left(query, 160) AS query FROM pg_stat_activity WHERE datname = 'medbrains'" || true
+          echo "::error::The server did not answer /api/health within ten minutes"
+          exit 1
+      - name: Start the web app
+        working-directory: medbrains/apps/web
+        run: |
+          nohup pnpm exec vite --host 127.0.0.1 --port 5173 > ../../vite.log 2>&1 &
+          for _ in $(seq 1 90); do
+            curl -fsS http://localhost:5173/login > /dev/null 2>&1 && break
+            sleep 2
+          done
+          # The dev server transforms on first request; warm the entry so the first journey
+          # does not spend its timeout on it.
+          curl -sS http://localhost:5173/src/main.tsx > /dev/null || true
+
+      # The projects come from the select job (every project that runs against a live
+      # server, path-projects.json `all`). Never here: perf (on demand, against a production
+      # build), payments-live (needs Razorpay test keys), and smoke/writes, whose specs are
+      # generated locally and not committed.
+      - name: Plan this shard
+        id: plan
+        working-directory: medbrains/apps/web
+        env:
+          PROJECTS: ${{ needs.select.outputs.projects }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          # shellcheck disable=SC2086 # PROJECTS is a list of --project flags.
+          pnpm exec playwright test --list --reporter=json $PROJECTS > "$RUNNER_TEMP/list.json"
+          python3 ../../scripts/e2e_shards.py plan "$RUNNER_TEMP/list.json" "$SHARD/6" > shard-tests.txt
+          if [ -s shard-tests.txt ]; then echo "has_tests=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Run Playwright
+        if: steps.plan.outputs.has_tests == 'true'
+        # Report-only: failures go to the report job, not to this step's status.
+        continue-on-error: true
+        working-directory: medbrains/apps/web
+        env:
+          PROJECTS: ${{ needs.select.outputs.projects }}
+        # The global timeout ends a slow shard inside the job's limit, so its results are
+        # still uploaded (a job that times out uploads nothing).
+        run: |
+          # shellcheck disable=SC2086 # PROJECTS is a list of --project flags.
+          pnpm exec playwright test --retries=1 --global-timeout=6000000 --test-list shard-tests.txt $PROJECTS
+      # Failing tests stay report-only, but a shard that ran nothing, or whose suite did not
+      # load, fails here: from #6079 every shard ran zero tests and the check stayed green.
+      - name: Check the suite ran
+        if: steps.plan.outputs.has_tests == 'true'
+        run: python3 scripts/check_e2e_ran.py apps/web/blob-report
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-blob-${{ matrix.shard }}
+          path: medbrains/apps/web/blob-report
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-logs-${{ matrix.shard }}
+          path: |
+            medbrains/server.log
+            medbrains/vite.log
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && env.E2E_COVERAGE == '1' }}
+        with:
+          name: e2e-lcov-${{ matrix.shard }}
+          path: medbrains/apps/web/coverage/e2e/lcov.info
+          retention-days: 14
+
+  report:
+    needs: playwright
+    if: ${{ !cancelled() && needs.playwright.result != 'skipped' }}
+    name: Playwright results
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # The per-test summary: a check run and one PR comment.
+      checks: write
+      pull-requests: write
+      # To find and download the Vitest and Rust results ci.yml saved.
+      actions: read
+    defaults:
+      run:
+        working-directory: medbrains/apps/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Off on a release branch push (the expression); zizmor cannot read it.
+          cache: ${{ !startsWith(github.ref, 'refs/heads/release/') && 'pnpm' || '' }} # zizmor: ignore[cache-poisoning]
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-blob-*
+          path: medbrains/apps/web/all-blob-reports
+          merge-multiple: true
+      # Exits 1 when any test failed; the reports are written either way, and a missing JUnit
+      # file fails the publish step below.
+      - run: pnpm exec playwright merge-reports --config playwright.merge.config.ts all-blob-reports || true
+      # This run's seconds per spec file, and per test of a parallel file. To rebalance the
+      # shards, download the artifact over apps/web/e2e/timings.json from a full run (push or
+      # nightly) and commit it.
+      - name: Measure the files
+        run: python3 ../../scripts/e2e_shards.py timings test-results/junit/playwright.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-timings
+          path: medbrains/apps/web/e2e/timings.json
+          retention-days: 30
+      - name: Publish the per-test summary
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
+        with:
+          check_name: Playwright results
+          files: medbrains/apps/web/test-results/junit/playwright.xml
+          comment_mode: always
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: medbrains/apps/web/playwright-report
+          retention-days: 14
+
+      # The test report (allurerc.mjs): these Playwright results, plus the latest Vitest,
+      # Rust, Android and iOS results saved for this branch, plus the published history.
+      - name: Collect the other surfaces' test results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          python3 ../../scripts/test_report.py label allure-results/playwright web
+          mkdir -p allure-results/vitest allure-results/rust \
+            allure-results/android allure-results/ios allure-history
+          latest_run() {  # newest unexpired run on this branch that saved artifact $1
+            gh api "repos/$REPO/actions/artifacts?name=$1&per_page=50" --jq \
+              "[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == \"$BRANCH\")][0].workflow_run.id // empty"
+          }
+          run=$(latest_run vitest-junit)
+          if [ -n "$run" ]; then
+            gh run download "$run" -R "$REPO" -n vitest-junit -D vitest-junit
+            python3 ../../scripts/test_report.py junit vitest-junit/vitest.xml allure-results/vitest web
+          else
+            echo "::notice::No Vitest results saved for $BRANCH; continuing without web unit results."
+          fi
+          run=$(latest_run rust-junit)
+          if [ -n "$run" ]; then
+            gh run download "$run" -R "$REPO" -n rust-junit -D rust-junit
+            python3 ../../scripts/test_report.py junit rust-junit/junit.xml allure-results/rust server
+          else
+            echo "::notice::No Rust results saved for $BRANCH; continuing without server results."
+          fi
+          run=$(latest_run android-junit)
+          if [ -n "$run" ]; then
+            gh run download "$run" -R "$REPO" -n android-junit -D android-junit
+            python3 ../../scripts/test_report.py junit android-junit allure-results/android android
+          else
+            echo "::notice::No Android JUnit results saved for $BRANCH; continuing without Android results."
+          fi
+          run=$(latest_run ios-junit)
+          if [ -n "$run" ]; then
+            gh run download "$run" -R "$REPO" -n ios-junit -D ios-junit
+            python3 ../../scripts/test_report.py junit ios-junit allure-results/ios ios
+          else
+            echo "::notice::No iOS JUnit results saved for $BRANCH; continuing without iOS results."
+          fi
+          # Trends and flaky markers: hydrate the newest 15 incremental snapshots from medbrains/tests/history/.
+          if git clone --depth 1 --filter=blob:none --sparse https://github.com/medbrains/tests.git allure-history-repo \
+             && git -C allure-history-repo sparse-checkout set history; then
+            python3 ../../scripts/test_report.py hydrate-history allure-history-repo/history allure-history/history.jsonl 15
+          fi
+          rm -rf allure-history-repo
+          # One-time transition fallback while medbrains/tests still holds legacy monolithic history.jsonl.
+          if [ ! -s allure-history/history.jsonl ]; then
+            (curl -fsSL https://raw.githubusercontent.com/medbrains/tests/main/history.jsonl | tail -n 15 > allure-history/history.jsonl) \
+              || rm -f allure-history/history.jsonl
+          fi
+      - name: Build the test report
+        env:
+          RUN_ID: ${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          pnpm exec allure generate --config allurerc.mjs
+          python3 ../../scripts/test_report.py theme allure-report
+          month=$(date -u +%Y-%m)
+          day=$(date -u +%Y-%m-%d)
+          python3 ../../scripts/test_report.py snapshot-history allure-history/history.jsonl \
+            "allure-report/history/$month/$day-$RUN_ID.jsonl.gz"
+          printf '%s\n' "$SHA" > allure-report/last-sha.txt
+          # The README's test-count badge (shields.io endpoint at tests.medbrains.in/badge.json).
+          python3 ../../scripts/test_report.py badge allure-report/badge.json \
+            allure-results/playwright allure-results/vitest allure-results/rust \
+            allure-results/android allure-results/ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: medbrains/apps/web/allure-report
+          retention-days: 14
+
+  # The gate (docs/AI-SDLC.md, check 2). "Playwright results" above stays report-only and is
+  # red while any journey fails; this job is red only for a failure that is not in
+  # apps/web/e2e/quarantine.json, an entry past its expiry, or (from the date in the script) a
+  # quarantined test that passes. Not a required check until the owner adds
+  # "E2E: no new failures" to the ruleset.
+  no-new-failures:
+    needs: [select, server, playwright]
+    # Skipped only when the run chose no project (a docs-only change, a draft). A server build
+    # that failed skips the shards, and that must fail here, not pass as skipped.
+    if: ${{ !cancelled() && needs.select.outputs.projects != '' }}
+    name: "E2E: no new failures"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: medbrains/apps/web
+    steps:
+      # A shard that failed, timed out or never started left results out, and missing results
+      # are not a pass.
+      - name: Every shard finished
+        if: needs.playwright.result != 'success'
+        working-directory: .
+        run: |
+          echo "::error::The Playwright shards did not all finish, so the results are incomplete."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 ../../scripts/check_e2e_new_failures.py --self-test
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: medbrains/package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: medbrains/.nvmrc
+          # Off on a release branch push (the expression); zizmor cannot read it.
+          cache: ${{ !startsWith(github.ref, 'refs/heads/release/') && 'pnpm' || '' }} # zizmor: ignore[cache-poisoning]
+          cache-dependency-path: medbrains/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-blob-*
+          path: medbrains/apps/web/all-blob-reports
+          merge-multiple: true
+      - name: Merge the shards into one JSON result
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/e2e-results.json
+        run: pnpm exec playwright merge-reports --reporter json all-blob-reports
+      - name: No test fails that is not in quarantine
+        run: |
+          python3 ../../scripts/check_e2e_new_failures.py test-results/e2e-results.json e2e/quarantine.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # tests.medbrains.in is the separate public repo medbrains/tests (this repo's Pages is
+  # docs.medbrains.in). Only the nightly on main publishes, with a deploy key scoped to that
+  # repo, held in the `tests-publish` environment (deployment branch: main).
+  publish:
+    needs: report
+    if: >-
+      !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: Publish to tests.medbrains.in
+    runs-on: ubuntu-latest
+    environment: tests-publish
+    permissions:
+      contents: read
+    env:
+      DEPLOY_KEY: ${{ secrets.TESTS_DEPLOY_KEY }}
+    steps:
+      - name: Skip until the deploy key is set
+        if: env.DEPLOY_KEY == ''
+        run: echo "::notice::TESTS_DEPLOY_KEY is not set in the tests-publish environment; not published."
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.DEPLOY_KEY != ''
+        with:
+          name: test-report
+          path: report
+      - name: Push the report to medbrains/tests
+        if: env.DEPLOY_KEY != ''
+        env:
+          # GitHub's published SSH host key (docs: "GitHub's SSH key fingerprints").
+          GITHUB_HOST_KEY: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+          SHA: ${{ github.sha }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/tests_deploy_key
+          chmod 600 ~/.ssh/tests_deploy_key
+          printf '%s\n' "$GITHUB_HOST_KEY" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/tests_deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --depth 1 git@github.com:medbrains/tests.git site
+          # Replace the site, keeping the repo's own files and incremental history/ snapshots
+          # (removes legacy monolithic history.jsonl so GitHub's 100 MB limit is never hit).
+          find site -mindepth 1 -maxdepth 1 ! -name .git ! -name CNAME ! -name .nojekyll ! -name README.md ! -name history \
+            -exec rm -rf {} +
+          cp -R report/. site/
+          cd site
+          git config user.name "medbrains-ci"
+          git config user.email "medbrains-ci@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -q -m "Test report for medbrains/medbrains@$SHA"
+          git push -q origin HEAD:main
+          rm -f ~/.ssh/tests_deploy_key

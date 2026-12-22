@@ -1,0 +1,95 @@
+// ── Page Skeleton — Signature Spectrum cardiac monitor loader ──
+
+$trace: var(--mb-primary-container); // brand blue trace
+
+.wrapper {
+  background: var(--mb-bg-subtle);
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ecg {
+  width: 240px;
+  height: 52px;
+  overflow: visible;
+}
+
+// Ghost trace — always visible, very faint
+.shadowLine {
+  fill: none;
+  opacity: 0.1;
+}
+
+// Bright active trace — revealed by sweep mask
+.mainLine {
+  fill: none;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, $trace 70%, transparent))
+    drop-shadow(0 0 8px color-mix(in srgb, $trace 25%, transparent));
+}
+
+// Sweep mask — reveals left→right, resets
+.sweepRect {
+  animation: pageSweep 2.8s linear infinite;
+}
+
+@keyframes pageSweep {
+  0% {
+    width: 0;
+    opacity: 1;
+  }
+  70% {
+    width: 200;
+    opacity: 1;
+  }
+  85% {
+    width: 200;
+    opacity: 0.6;
+  }
+  95% {
+    width: 200;
+    opacity: 0;
+  }
+  100% {
+    width: 0;
+    opacity: 0;
+  }
+}
+
+// Brand name — pulses in sync with sweep
+.text {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mb-text-muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  animation: textPulse 2.8s ease-in-out infinite;
+}
+
+@keyframes textPulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sweepRect {
+    animation: none;
+    width: 200;
+  }
+
+  .text {
+    animation: none;
+    opacity: 1;
+  }
+}

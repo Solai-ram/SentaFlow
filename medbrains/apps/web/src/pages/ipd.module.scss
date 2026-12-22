@@ -1,0 +1,99 @@
+.admissionWorkspace {
+  gap: var(--mantine-spacing-md);
+}
+
+.commandBar {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + var(--mantine-spacing-xs));
+  z-index: 12;
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.sectionSwitch {
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+}
+
+.workspaceGrid {
+  align-items: flex-start;
+}
+
+.workspaceRail,
+.actionRail {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + 152px);
+  max-height: calc(100dvh - var(--app-shell-header-height, 52px) - 168px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+}
+
+.workspaceRail {
+  background: var(--mb-card-bg);
+
+  :global(.mantine-Button-inner) {
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :global(.mantine-Button-label) {
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+}
+
+.workspaceRailLabel {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.actionRail {
+  background: var(--mb-card-bg);
+}
+
+.handoffActions {
+  :global(.mantine-Button-root) {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+}
+
+.actionRailSection {
+  padding: var(--mantine-spacing-xs);
+  border: 1px solid transparent;
+  border-radius: var(--mantine-radius-sm);
+}
+
+.actionRailSection[data-focused="true"] {
+  border-color: var(--mb-brand-emphasis);
+  background: var(--mb-state-primary-12);
+}
+
+.actionRailButtonTarget {
+  display: block;
+}
+
+.workspaceMain {
+  min-width: 0;
+}
+
+@media (max-width: 992px) {
+  .commandBar,
+  .workspaceRail,
+  .actionRail {
+    position: static;
+    max-height: none;
+  }
+}

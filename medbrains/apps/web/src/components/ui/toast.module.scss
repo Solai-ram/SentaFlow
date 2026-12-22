@@ -1,0 +1,93 @@
+// Signature Spectrum toast — card chrome (border/radius/shadow/title) is themed
+// globally on the Notification component (design-system mantine.ts). Here:
+// the ECG glyph badge, a thin tone auto-dismiss line, action/progress layouts.
+// Tone colour comes from Mantine's --notification-color.
+
+.root {
+  position: relative;
+  overflow: hidden;
+
+  // Auto-dismiss progress line (matches the 4s default autoClose).
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: var(--notification-color, var(--mb-brand));
+    opacity: 0.55;
+    transform-origin: left center;
+    animation: mb-toast-progress 4s linear forwards;
+  }
+}
+
+// Persistent toasts (actions / progress / autoClose:false) have no countdown.
+.persistent::after {
+  display: none;
+}
+
+// Solid tone icon circle; surface-coloured glyph (contrasts in both schemes).
+.icon {
+  width: 24px;
+  height: 24px;
+  margin-right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50% !important;
+  background: var(--notification-color) !important;
+  color: var(--mb-surface) !important;
+}
+
+.description {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mb-text-secondary);
+}
+
+// ── Progress toast ──
+.progress {
+  min-width: 230px;
+}
+
+.progressTrack {
+  height: 4px;
+  margin-bottom: 9px;
+  border-radius: 9999px;
+  background: var(--mb-bg-subtle);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--notification-color, var(--mb-brand));
+  transition: width 0.3s ease;
+}
+
+.progressLabel {
+  color: var(--mb-text-secondary);
+}
+
+.progressPct {
+  font-weight: 700;
+  color: var(--mb-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes mb-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root::after {
+    animation: none;
+    opacity: 0;
+  }
+}

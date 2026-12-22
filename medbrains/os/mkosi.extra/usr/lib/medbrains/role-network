@@ -1,0 +1,22 @@
+#!/bin/bash
+# Opens what a main machine offers: the rules into the base firewall's empty chain, and the two
+# services that would otherwise answer on a node. Runs once per boot, on role-main only.
+set -euo pipefail
+
+nft -f /usr/lib/medbrains/main-machine.nft
+
+# No router advertisements on a main machine: anyone on the LAN can send one, and each prefix it
+# accepts gives a sender more /64s to spread past the front's per-address limit, or a route to steal.
+# Every network a main machine can use: the image's two and the two the setup screen writes.
+for network in 80-wired 81-wireless 10-medbrains-fixed 50-medbrains-preferred; do
+    install -d -m 0755 "/run/systemd/network/$network.network.d"
+    printf '[Network]\nIPv6AcceptRA=no\n' > "/run/systemd/network/$network.network.d/60-main-machine.conf"
+done
+networkctl reload
+
+# Serving the LAN its time and announcing medbrains.local: time-role wrote both files before chrony
+# and resolved started, unless setup made this a main machine during this boot. Each is restarted
+# only if its file changed just now, so a normal boot restarts neither.
+changed="$(/usr/lib/medbrains/time-role main)"
+if grep -q '^/run/systemd/resolved.conf.d/' <<<"$changed"; then systemctl restart systemd-resolved; fi
+if grep -q '^/run/medbrains-role/' <<<"$changed"; then systemctl restart chrony; fi

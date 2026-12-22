@@ -1,0 +1,18 @@
+{
+  "kernel_deps": [
+    "chrono",
+    "medbrains-authz",
+    "medbrains-core",
+    "medbrains-db",
+    "serde",
+    "serde_json",
+    "sqlx",
+    "thiserror",
+    "tracing",
+    "uuid"
+  ],
+  "kernel_closure": 259,
+  "packages": 1266,
+  "crates": 174,
+  "web_first_load_gzip_limit": 972105
+}

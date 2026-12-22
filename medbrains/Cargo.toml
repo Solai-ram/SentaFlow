@@ -1,0 +1,382 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/medbrains-os-test",
+    "crates/medbrains-os-setup",
+    "crates/medbrains-os-update",
+    "crates/medbrains-agent",
+    "crates/medbrains-server",
+    "crates/medbrains-core",
+    "crates/medbrains-research",
+    "crates/medbrains-knowledge",
+    "crates/medbrains-sop-flows",
+    "crates/medbrains-ai-eval",
+    "crates/medbrains-anthropic-auth",
+    "crates/medbrains-authz-gate",
+    "crates/medbrains-spicedb-proto",
+    "crates/medbrains-nabh",
+    "crates/medbrains-signing",
+    "crates/medbrains-notifications",
+    "crates/medbrains-approvals-core",
+    "crates/medbrains-approvals-store",
+    "crates/medbrains-approvals",
+    "crates/medbrains-snomed",
+    "crates/medbrains-terminology",
+    "crates/medbrains-approvals-api",
+    "crates/medbrains-api-keys",
+    "crates/medbrains-api-keys-api",
+    "crates/medbrains-connected-apps",
+    "crates/medbrains-db",
+    "crates/medbrains-db-migrations",
+    "crates/medbrains-abdm",
+    "crates/medbrains-abdm-fake-gateway",
+    "crates/medbrains-loadtest",
+    "crates/medbrains-adapter-sdk",
+    "crates/medbrains-integration-hub",
+    "crates/medbrains-bridge",
+    "crates/medbrains-print",
+    "crates/medbrains-proxy",
+    "crates/medbrains-authz",
+    "crates/medbrains-authz-spicedb",
+    "crates/medbrains-crypto",
+    "crates/medbrains-control-plane",
+    "crates/medbrains-control-plane-api",
+    "crates/medbrains-fastdb",
+    "crates/medbrains-fhir",
+    "crates/medbrains-outbox",
+    "crates/medbrains-db-topology",
+    "crates/medbrains-edge",
+    "crates/medbrains-edge-rn",
+    "crates/medbrains-offline-core",
+    "crates/medbrains-seed",
+    "crates/medbrains-server-core",
+    "crates/medbrains-s3",
+    "crates/medbrains-server-services",
+    "crates/medbrains-custom-code",
+    "crates/medbrains-lms",
+    "crates/medbrains-cssd",
+    "crates/medbrains-ambulance",
+    "crates/medbrains-microsite",
+    "crates/medbrains-home-health",
+    "crates/medbrains-diet",
+    "crates/medbrains-emergency",
+    "crates/medbrains-indent",
+    "crates/medbrains-blood-bank",
+    "crates/medbrains-radiology",
+    "crates/medbrains-tokens",
+    "crates/medbrains-lab",
+    "crates/medbrains-pharmacy",
+    "crates/medbrains-camp",
+    "crates/medbrains-opd",
+    "crates/medbrains-ipd",
+    "crates/medbrains-patients",
+    "crates/medbrains-dashboard",
+    "crates/medbrains-mrd",
+    "crates/medbrains-ot",
+    "crates/medbrains-quality",
+    "crates/medbrains-regulatory",
+    "crates/medbrains-payment-gateway",
+    "crates/medbrains-print-data",
+    "crates/medbrains-order-sets",
+    "crates/medbrains-communications",
+    "crates/medbrains-devices",
+    "crates/medbrains-specialty-interventional",
+    "crates/medbrains-consent",
+    "crates/medbrains-forms",
+    "crates/medbrains-security",
+    "crates/medbrains-pharmacy-finance",
+    "crates/medbrains-pharmacy-fulfilment",
+    "crates/medbrains-cms",
+    "crates/medbrains-pharmacy-safety",
+    "crates/medbrains-pharmacy-payments",
+    "crates/medbrains-pharmacy-free-dispensing",
+    "crates/medbrains-clinical-offline",
+    "crates/medbrains-infra-settings",
+    "crates/medbrains-sharing",
+    "crates/medbrains-catalog-import",
+    "crates/medbrains-sso-login",
+    "crates/medbrains-order-basket",
+    "crates/medbrains-onboarding",
+    "crates/medbrains-ai",
+    "crates/medbrains-mfa",
+    "crates/medbrains-auth",
+    "crates/medbrains-payroll",
+    "crates/medbrains-doctor-packages",
+    "crates/medbrains-doctor-payouts",
+    "crates/medbrains-flow",
+    "crates/medbrains-upload",
+    "crates/medbrains-fhir-api",
+    "crates/medbrains-case-sheet-scan",
+    "crates/medbrains-billing",
+    "crates/medbrains-oauth",
+    "crates/medbrains-documents-render",
+    "crates/medbrains-mail-provisioning",
+    "crates/medbrains-pharmacy-petty-cash",
+    "crates/medbrains-pharmacy-repeats",
+    "crates/medbrains-pharmacy-delivery",
+    "crates/medbrains-ward-stock",
+    "crates/medbrains-clinical-notes",
+    "crates/medbrains-dictation",
+    "crates/medbrains-app-manifest",
+    "crates/medbrains-invitations",
+    "crates/medbrains-news",
+    "crates/medbrains-notes",
+    "crates/medbrains-vte",
+    "crates/medbrains-health-intel",
+    "crates/medbrains-security-intel",
+    "crates/medbrains-kernel",
+    "crates/medbrains-health-services",
+    "crates/medbrains-pharmacy-cash-drawer",
+    "crates/medbrains-device-pairing",
+    "crates/medbrains-nhcx-callback",
+    "crates/medbrains-patient-packages",
+    "crates/medbrains-pharmacy-dispense-ops",
+    "crates/medbrains-ipd-post-discharge",
+    "crates/medbrains-wiring",
+    "crates/medbrains-client-errors",
+    "crates/medbrains-error-tracking",
+    "crates/medbrains-vpn",
+    "crates/medbrains-hr",
+    "crates/medbrains-hrms-gateway",
+    "crates/medbrains-setup",
+    "crates/medbrains-history-import",
+    "crates/medbrains-it-security",
+    "crates/medbrains-assets",
+    "crates/medbrains-bme",
+    "crates/medbrains-tv",
+    "crates/medbrains-reports",
+    "crates/medbrains-specialty-other",
+    "crates/medbrains-clinical-scores",
+    "crates/medbrains-clinical-core",
+    "crates/medbrains-clinical-ops",
+    "crates/medbrains-identity",
+    "crates/medbrains-materials",
+    "crates/medbrains-marketing",
+    "crates/medbrains-facilities",
+    "crates/medbrains-documents",
+    "crates/medbrains-infra-utils",
+    "crates/medbrains-admin",
+    "crates/medbrains-analytics",
+    "crates/medbrains-platform",
+    "crates/medbrains-nursing",
+    "crates/medbrains-telehealth",
+    "crates/medbrains-specialty",
+    "crates/medbrains-care-mgmt",
+    "crates/medbrains-infection-control",
+    "crates/medbrains-workflow",
+    "crates/medbrains-scheduling",
+    "crates/medbrains-ancillary",
+    "crates/medbrains-community-health",
+    "apps/edge",
+    "crates/medbrains-printing",
+    "crates/medbrains-desktop-print",
+    "crates/medbrains-mbz",
+    "crates/medbrains-desktop-vault",
+    "crates/medbrains-desktop-sync",
+    "apps/desktop/src-tauri",
+]
+# The fuzz crate needs nightly and libFuzzer; kept out so normal builds,
+# clippy and the lockfile never see it. See fuzz/README.md.
+exclude = ["fuzz"]
+# What a bare `cargo build` builds. Naming the four deploy binaries is
+# enough: cargo builds each one's dependency closure, which is ~130 of
+# the crates above. What it skips is what a hospital API server never
+# needs -- the Tauri desktop app and its entire macOS GUI tree (tauri,
+# wry, tao, objc2-app-kit, muda, tray-icon), the uniffi bindgen that
+# medbrains-edge-rn runs twice, and the goose loadtest harness.
+#
+# Measured from target/cargo-timings: 9.3 of 79.4 CPU-minutes, 11.7%.
+#
+# This is NOT a coverage change for CI. A library crate that nothing
+# here depends on is no longer type-checked by a bare `cargo build`, so
+# CI and the pre-merge gate must say `--workspace` explicitly.
+default-members = [
+    "crates/medbrains-server",
+    "crates/medbrains-proxy",
+    "apps/edge",
+]
+
+[workspace.package]
+version = "3.36.1"
+edition = "2024"
+rust-version = "1.97.1"
+license-file = "../LICENSE"
+
+[workspace.dependencies]
+# Async runtime
+# test-util and reqwest's cookies were dev-dependency-only features, which made
+# `cargo test` and `clippy --all-targets` compile a second tokio and reqwest (and
+# every crate above them). Enabled here once so all builds share one graph;
+# test-util only adds time-control APIs nothing in production calls.
+tokio = { version = "1.54.1", features = ["full", "test-util"] }
+
+# Web framework
+axum = { version = "0.8", features = ["macros", "ws"] }
+tower = { version = "0.5" }
+tower-http = { version = "0.6", features = ["cors", "trace", "request-id", "util", "set-header", "fs", "compression-br", "compression-gzip", "compression-zstd", "compression-deflate", "decompression-br", "decompression-gzip", "decompression-zstd"] }
+
+# Database
+sqlx = { version = "0.8.3", default-features = false, features = ["runtime-tokio", "tls-rustls-aws-lc-rs", "postgres", "uuid", "chrono", "json", "migrate", "macros", "rust_decimal"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Configuration
+figment = { version = "0.10", features = ["toml", "env"] }
+
+# Auth
+jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
+argon2 = "0.6"
+
+# Utilities
+uuid = { version = "1", features = ["v4", "v5", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+time = "0.3"
+cron = "0.15"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+dotenvy = "0.15"
+
+# Decimal
+rust_decimal = { version = "1", features = ["serde-with-str"] }
+
+# Crypto
+rand = "0.10"
+sha2 = "0.11"
+hmac = "0.13"
+hex = "0.4"
+base64 = "0.22"
+
+# Compression (cold-tier ObjectStore)
+flate2 = "1"
+# SNOMED CT RF2 release packages arrive as zip files. Read-only use: no
+# encryption, no legacy codecs.
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Validation
+regex = "1"
+sqlparser = { version = "0.63", features = ["visitor"] }
+url = "2"
+
+# Async streams (WebSocket)
+futures = "0.3"
+async-trait = "0.1.92"
+async-stream = "0.3"
+
+# Hybrid deploy mode — local Ed25519 JWT signer + tests
+ed25519-dalek = "3"
+aws-lc-rs = "1.18.2"
+getrandom = { version = "0.4", features = ["std"] }
+tempfile = "3"
+
+# HTTP client. `rustls` verifies against the OS trust store (platform
+# verifier), as `rustls-tls-native-roots` did on 0.12; `form` and `query` are
+# opt-in from 0.13.
+reqwest = { version = "0.13", features = ["json", "cookies", "form", "query", "rustls"], default-features = false }
+
+# AI / LLM
+# Pinned exactly: rig ships a breaking minor every few weeks. Provider types
+# stay inside medbrains-server-services::llm (the one model gateway).
+# The narrow crates, not the `rig` facade: its optional backends (LanceDB,
+# fastembed, DataFusion…) would all land in Cargo.lock.
+rig = { package = "rig-core", version = "=0.45.0", default-features = false, features = ["reqwest", "rustls"] }
+rig-agent = { version = "=0.45.0", default-features = false }
+rig-reqwest = { version = "=0.45.0", default-features = false, features = ["rustls"] }
+schemars = "1"
+
+# Code execution (pipeline custom code)
+mlua = { version = "0.10", features = ["lua54", "serialize", "send", "vendored"] }
+
+# CRDT (Loro) — offline-first replication. Sprint C foundation.
+loro = "1.4"
+
+# LAN service discovery for the edge sync hub
+mdns-sd = "0.13"
+
+[patch.crates-io]
+pingora-core = { path = "vendor/pingora-core-0.9.1" }
+sqlx = { path = "vendor/sqlx-0.8.6" }
+sqlx-macros-core = { path = "vendor/sqlx-macros-core-0.8.6" }
+
+# ── Build profiles ──────────────────────────────────────────
+
+# Dev builds are optimized for fast iteration (`make dev`), not debugger fidelity.
+# `line-tables-only` keeps backtraces with file:line but skips the heavy DWARF that
+# dominates link time; `unpacked` split-debuginfo skips the slow macOS dsymutil step.
+# Together these cut relink time on every incremental rebuild of the server binary.
+[profile.dev]
+debug = "line-tables-only"
+split-debuginfo = "unpacked"
+
+# Third-party crates need no debug info: backtraces keep file:line for our code.
+# Cuts the ~610 MB test binaries and the link time of each of them.
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Production hardware-appliance & cloud-fleet profile: full cross-crate Fat LTO
+# + abort-on-panic (+15-25% CPU throughput on JSON/Argon2id/ML-DSA-65).
+# Use with `RUSTFLAGS="-C target-cpu=x86-64-v3"` (MedBrains x86 appliances) or
+# `RUSTFLAGS="-C target-cpu=neoverse-n1"` (AWS Graviton) and `scripts/build_pgo.sh`.
+[profile.release-appliance]
+inherits = "release"
+lto = "fat"
+panic = "abort"
+codegen-units = 1
+strip = true
+
+[profile.profiling]
+inherits = "release"
+debug = true
+strip = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+# Unused = error. Future dead code, unused imports, unused variables, and
+# unreachable patterns must be fixed (or explicitly allowed at the site)
+# instead of silently compiling.
+unused = { level = "deny", priority = -1 }
+dead_code = "deny"
+unused_must_use = "deny"
+unreachable_pub = "deny"
+unused_qualifications = "deny"
+
+[workspace.lints.clippy]
+# Groups
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+
+# Specific denials
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+clone_on_ref_ptr = "deny"
+inefficient_to_string = "deny"
+manual_let_else = "deny"
+needless_pass_by_value = "deny"
+semicolon_if_nothing_returned = "deny"
+wildcard_imports = "deny"
+
+# Relax some pedantic lints
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_precision_loss = "allow"

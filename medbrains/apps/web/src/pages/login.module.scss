@@ -1,0 +1,129 @@
+// Login — public auth surface using the shared app design tokens.
+
+.wrapper {
+  // Bright airy clinical canvas with a deep teal hero card on the left and
+  // an elevated white sign-in card on the right.
+  --login-gutter: max(32px, calc((100vw - 1180px) / 2));
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 430px);
+  align-items: center;
+  gap: 56px;
+  padding: 40px var(--login-gutter);
+  position: relative;
+  background: linear-gradient(135deg, #f3f7f9 0%, #e5f1f4 100%);
+  color: var(--mb-text-primary);
+
+  [data-mantine-color-scheme="dark"] & {
+    background: linear-gradient(135deg, #0b1116 0%, #0e1a20 100%);
+  }
+
+  @media (max-width: 1100px) {
+    gap: 36px;
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 430px);
+    justify-content: center;
+    padding: 24px 16px;
+  }
+}
+
+.formSide {
+  display: flex;
+  justify-content: center;
+}
+
+.container {
+  width: 100%;
+  padding: 36px;
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: 16px;
+  background: var(--mb-card-bg);
+  box-shadow: 0 20px 50px rgb(15 23 42 / 8%), 0 4px 12px rgb(15 23 42 / 4%);
+
+  [data-mantine-color-scheme="dark"] & {
+    background: var(--mb-stage-card);
+    box-shadow: var(--mb-stage-shadow);
+  }
+}
+
+.card {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+}
+
+.formFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.footer {
+  margin-top: 32px;
+  text-align: center;
+}
+
+.onboardingLink {
+  font-size: 13px;
+  color: var(--mb-text-secondary);
+
+  a {
+    color: var(--mb-link);
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--mb-link-hover);
+    }
+  }
+}
+
+.devHelper {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.devToggle {
+  font-size: 11px;
+  color: var(--mb-text-muted);
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 4px 8px;
+  border-radius: var(--mantine-radius-xs, 4px);
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--mb-text-secondary);
+  }
+}
+
+.devCreds {
+  margin-top: 8px;
+  padding: 10px 14px;
+  background: var(--mb-panel-bg);
+  border-radius: var(--mantine-radius-sm, 6px);
+  border: 1px solid var(--mb-border-subtle);
+  box-shadow: inset 0 1px 2px var(--mb-state-on-surface-12);
+}
+
+.desktopSetup {
+  margin-top: var(--mantine-spacing-md);
+  border-top: 1px solid var(--mb-border-subtle);
+  padding-top: var(--mantine-spacing-md);
+}
+
+.version {
+  font-size: 11px;
+  color: var(--mb-text-muted);
+  margin-top: 12px;
+  font-family: var(--font-mono);
+}
+
+.title {
+  letter-spacing: 0.08em;
+  margin: 0;
+}

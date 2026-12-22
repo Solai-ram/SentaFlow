@@ -1,0 +1,40 @@
+[package]
+name = "medbrains-pharmacy"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+hex = { workspace = true }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-health-services = { path = "../medbrains-health-services" }
+medbrains-notifications = { path = "../medbrains-notifications" }
+medbrains-kernel = { path = "../medbrains-kernel" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-outbox = { path = "../medbrains-outbox" }
+medbrains-pharmacy-delivery = { path = "../medbrains-pharmacy-delivery" }
+medbrains-pharmacy-finance = { path = "../medbrains-pharmacy-finance" }
+medbrains-tokens = { path = "../medbrains-tokens" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-authz = { path = "../medbrains-authz" }
+axum = { workspace = true }
+axum-extra = { version = "0.10", features = ["cookie"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+base64 = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

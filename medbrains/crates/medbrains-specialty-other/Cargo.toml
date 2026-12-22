@@ -1,0 +1,26 @@
+[package]
+name = "medbrains-specialty-other"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-crypto = { path = "../medbrains-crypto" }
+medbrains-db = { path = "../medbrains-db" }
+axum = { workspace = true }
+hex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

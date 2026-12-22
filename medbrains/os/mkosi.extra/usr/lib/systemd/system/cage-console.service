@@ -1,0 +1,77 @@
+# The appliance's own screen (§8n): medbrains-shell (GTK) in cage (Wayland kiosk), as
+# `kiosk` on tty1. A crash ends cage and restarts this.
+[Unit]
+Description=MedBrains appliance screen
+After=systemd-user-sessions.service dbus.socket systemd-logind.service getty@tty1.service medbrains-os-setup.service
+Wants=dbus.socket systemd-logind.service medbrains-os-setup.service
+# If the data disk step failed its message is on tty1, and restarting this every 3 s would clear it.
+Requires=medbrains-disk-finish.service
+After=medbrains-disk-finish.service
+Conflicts=getty@tty1.service
+# Starts before them so it stops after them: a restart keeps saying so while the server shuts down,
+# instead of a black screen that looks like nothing happened.
+Before=medbrains-server.service medbrains-front.service
+ConditionPathExists=/dev/tty1
+# A crash comes back in a fifth of a second, not after a black pause. Ten crashes in a minute is a loop
+# that restarting will not fix: the unit fails, and boot-health takes tty1 so the screen says why.
+StartLimitIntervalSec=60
+StartLimitBurst=10
+OnFailure=medbrains-boot-health@tty1.service
+# Taking the screen back from boot-health when someone starts it again.
+Conflicts=medbrains-boot-health@tty1.service
+
+[Service]
+Type=simple
+User=kiosk
+PAMName=cage
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+# Software cursor: virtio-gpu's hardware cursor plane showed as a 64x64 black square.
+# NO_DEVICES: a box with no keyboard yet still shows its screen; devices can hotplug.
+# LP_NUM_THREADS=0: software GL (no GPU driver) rasterises in the caller. Threaded, frames
+# were presented before all llvmpipe's 64px tiles finished: black rectangles on screen.
+Environment=LP_NUM_THREADS=0 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 WLR_LIBINPUT_NO_DEVICES=1 GSK_RENDERER=cairo
+# MALLOC_ARENA_MAX=2: cap glibc per-thread malloc arenas so WebKit + GTK avoid heap fragmentation on 4 GiB boxes.
+Environment=MALLOC_ARENA_MAX=2
+# The kiosk trusts this box's own two fronts, loopback and the identity provider. No warning, and no other site.
+BindReadOnlyPaths=/var/lib/medbrains-settings/local-front.pem:/etc/ssl/certs/ca-certificates.crt
+# -s lets Ctrl+Alt+F2 reach the support console's boot-health view (#5383), which shows and takes no
+# input; no other console has anything on it, and Ctrl+Alt+F1 comes back here.
+ExecStart=/usr/bin/cage -d -s -- /bin/sh -c 'DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus exec /usr/bin/medbrains-shell'
+Restart=always
+RestartSec=200ms
+# A restart goes straight back to starting, not through failed: otherwise every crash fired OnFailure, and
+# the restart then stopped boot-health again until it hit its own limit (seen in the VM).
+RestartMode=direct
+TimeoutStopSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Not ProtectHome: it hides /run/user, where cage opens its Wayland socket.
+ReadWritePaths=/var/lib/kiosk /run/user
+PrivateTmp=yes
+# Not ProtectKernelTunables, ProtectKernelLogs or ProtectHostname: each stops WebKit's
+# bubblewrap sandbox from mounting /proc. Proven by restoring one at a time. We keep
+# WebKit's sandbox and give these up, not the other way round.
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+# The screen and every app in it talk only to this machine. The setup service makes the network checks.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictRealtime=yes
+# Not RestrictSUIDSGID: its filter answers openat2 with ENOSYS, and WebKit's own
+# bubblewrap sandbox needs openat2.
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=graphical.target

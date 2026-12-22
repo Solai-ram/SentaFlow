@@ -1,0 +1,53 @@
+.settingsWorkspace {
+  gap: var(--mantine-spacing-md);
+}
+
+.settingsCommandBar {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + var(--mantine-spacing-xs));
+  z-index: 12;
+  background: var(--mb-surface);
+  box-shadow: var(--mb-shadow-xs);
+}
+
+.commandActions {
+  justify-content: flex-end;
+}
+
+.settingsGrid {
+  align-items: flex-start;
+}
+
+.settingsNavCard {
+  position: sticky;
+  top: calc(var(--app-shell-header-height, 52px) + 148px);
+  max-height: calc(100dvh - var(--app-shell-header-height, 52px) - 164px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--mb-card-bg);
+}
+
+.settingsMain {
+  min-width: 0;
+}
+
+.panelHeading {
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--mb-border-subtle);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-card-bg);
+}
+
+@media (max-width: 992px) {
+  .settingsCommandBar,
+  .settingsNavCard {
+    position: static;
+    max-height: none;
+  }
+
+  .commandActions {
+    justify-content: flex-start;
+    width: 100%;
+  }
+}

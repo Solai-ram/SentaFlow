@@ -1,0 +1,31 @@
+[package]
+name = "medbrains-emergency"
+publish = false
+version = "0.1.0"
+edition = "2024"
+rust-version.workspace = true
+
+[dependencies]
+medbrains-notifications = { path = "../medbrains-notifications" }
+medbrains-nursing = { path = "../medbrains-nursing" }
+medbrains-server-core = { path = "../medbrains-server-core" }
+medbrains-server-services = { path = "../medbrains-server-services" }
+medbrains-platform = { path = "../medbrains-platform" }
+medbrains-workflow = { path = "../medbrains-workflow" }
+medbrains-outbox = { path = "../medbrains-outbox" }
+tokio = { workspace = true }
+medbrains-core = { path = "../medbrains-core" }
+medbrains-db = { path = "../medbrains-db" }
+medbrains-authz = { path = "../medbrains-authz" }
+medbrains-authz-gate = { path = "../medbrains-authz-gate" }
+axum = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+rust_decimal = { workspace = true }
+sqlx = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

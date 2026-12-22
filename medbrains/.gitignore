@@ -1,0 +1,103 @@
+# Rust
+/target/
+crates/*/target/
+**/*.rs.bk
+
+# Environment
+.env
+.env.production
+.env*.local
+
+# SSO provisioning creds (client secret) — real file is local-only.
+entra-sso.json
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/launch.json
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# Node
+node_modules/
+
+# Build outputs
+apps/web/dist/
+packages/*/lib/
+
+# Test coverage
+coverage/
+
+# Turbo
+.turbo/
+
+# Local development logs
+var/log/dev/
+
+# Local CLI tools downloaded during checks
+.tools/
+
+# Local development certificates
+var/local-https/
+
+# Profiling
+flamegraph.svg
+perf.data
+perf.data.old
+
+# SQLx offline data is committed for compile-time query verification
+
+# Docker volumes
+pgdata/
+yottadata/
+
+# TanStack
+.tanstack/
+
+# Playwright
+apps/web/e2e/.auth/
+apps/web/test-results/
+apps/web/playwright-report/
+apps/storybook/storybook-static/
+
+# Generated smoke tests (regenerate via: make generate-smoke)
+apps/web/e2e/smoke/*.smoke.spec.ts
+# Allure Report (generated)
+qa/allure-results/
+qa/allure-report/
+
+qa/allure-*/
+qa/kiwi-results/
+apps/web/allure-results/
+
+# Terraform local state + provider caches (~700MB per module)
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+
+# medbrains-edge dev state (Loro docs + Merkle chain)
+var/
+
+# Environment backups. infra/.env.bak.1650 was found holding four
+# secret-bearing lines and untracked but NOT ignored — one `git add -A` from
+# being in history permanently, where a rotation cannot remove it.
+*.bak
+.env.bak.*
+infra/.env.bak.*
+
+# Incremental tsc state is per-machine. A committed copy makes `tsc -b` believe
+# lib/ is current and skip emitting, so packages build with missing exports.
+*.tsbuildinfo
+scripts/demo-seed/state.json
+scripts/demo-seed/extra_state.json
+
+# Local object store (generated documents: notes, wristbands, prescriptions). Never commit.
+data/objects/

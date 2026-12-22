@@ -1,0 +1,392 @@
+// ── AppLayout: Sidebar + Header — Calm Swiss Clinical ──
+
+// ── Navbar modes ──
+
+.navbarRail {
+  padding: 6px 4px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.navbarExpanded {
+  padding: 10px 8px !important;
+}
+
+.navbarRail,
+.navbarExpanded {
+  transition:
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding 180ms ease;
+}
+
+// ── Nav content area ──
+
+.navContent {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--mb-text-faint);
+    border-radius: 0;
+    &:hover {
+      background: var(--mb-text-muted);
+    }
+  }
+}
+
+// ── Rail items (56px collapsed mode) ──
+
+.railGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.railItem {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--mb-sidebar-text);
+  transition: color 120ms ease, background-color 120ms ease;
+
+  &:hover {
+    color: var(--mb-nav-hover-text, #ffffff);
+    background: var(--mb-nav-hover-bg, rgba(255, 255, 255, 0.08));
+  }
+}
+
+.railItemActive {
+  composes: railItem;
+  background: var(--mb-nav-active-bg);
+  color: var(--mb-nav-active-text);
+  box-shadow: var(--mb-nav-active-shadow, none);
+
+  &:hover {
+    color: var(--mb-nav-active-text);
+    background: var(--mb-nav-active-bg);
+  }
+}
+
+@keyframes indicatorSlideIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+// ── Dividers between groups ──
+
+.railDivider {
+  opacity: 0.4;
+  margin: 4px 0;
+}
+
+.navGroupLabel {
+  display: block;
+  padding: 8px 10px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mb-text-muted);
+}
+
+// Pin/favorite star: hidden until the row is hovered; pinned star
+// stays visible.
+.favStar {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.expandedItem:hover .favStar,
+.expandedItemActive:hover .favStar {
+  opacity: 0.7;
+}
+
+.favStarOn {
+  opacity: 1;
+}
+
+// ── Expanded items (240px mode) ──
+
+.expandedItem {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 8px;
+  margin-bottom: 2px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--mb-sidebar-text);
+  transition: color 120ms ease, background-color 120ms ease;
+
+  &:hover {
+    color: var(--mb-nav-hover-text, #ffffff);
+    background: var(--mb-nav-hover-bg, rgba(255, 255, 255, 0.08));
+  }
+
+  :global(.mantine-NavLink-section),
+  :global(.mantine-NavLink-label),
+  :global(.mantine-NavLink-body),
+  :global(.mantine-NavLink-chevron) {
+    position: relative;
+    z-index: 1;
+    color: inherit;
+  }
+}
+
+.expandedItemActive {
+  composes: expandedItem;
+  position: relative;
+  font-weight: 600;
+  color: var(--mb-nav-active-text);
+  background: var(--mb-nav-active-bg);
+  box-shadow: var(--mb-nav-active-shadow, none);
+
+  &:hover {
+    color: var(--mb-nav-active-text);
+    background: var(--mb-nav-active-bg);
+  }
+}
+
+// ── Admin nested children ──
+
+.expandedChild {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mb-sidebar-text);
+  padding-left: 28px;
+  transition: color 120ms ease, background-color 120ms ease;
+
+  &:hover {
+    color: var(--mb-nav-hover-text, #ffffff);
+    background: var(--mb-nav-hover-bg, rgba(255, 255, 255, 0.08));
+  }
+
+  :global(.mantine-NavLink-section),
+  :global(.mantine-NavLink-label),
+  :global(.mantine-NavLink-body),
+  :global(.mantine-NavLink-chevron) {
+    position: relative;
+    z-index: 1;
+    color: inherit;
+  }
+}
+
+.expandedChildActive {
+  composes: expandedChild;
+  font-weight: 600;
+  color: var(--mb-nav-active-text);
+  background: var(--mb-nav-child-active-bg);
+  border-left: 3px solid var(--mb-nav-child-active-border);
+
+  &:hover {
+    color: var(--mb-nav-active-text);
+    background: var(--mb-nav-child-active-bg);
+  }
+}
+
+.navIcon {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+// ── Footer section ──
+
+.navFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 4px;
+}
+
+.footerAction {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+.sidebarToggleExpanded {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: var(--mb-sidebar-text);
+  transition: background-color 120ms ease, color 120ms ease;
+
+  &:hover {
+    background: var(--mb-nav-hover-bg);
+    color: var(--mb-nav-hover-text);
+  }
+}
+
+.versionBadge {
+  padding: 4px 0 2px;
+  color: var(--mb-sidebar-text);
+}
+
+// ── Header search trigger (Spotlight) ──
+
+.searchTrigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--mb-search-bg, var(--mb-bg-content));
+  border: 1px solid var(--mb-border);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+  width: clamp(160px, 18vw, 240px);
+  min-width: 136px;
+
+  &:hover {
+    background: var(--mb-card-bg);
+    border-color: var(--mb-active-border, var(--mb-text-faint));
+  }
+
+  @media (max-width: 768px) {
+    display: none;
+  }
+}
+
+// ── Logo area ──
+
+.logoArea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 150ms ease;
+
+  &:hover {
+    opacity: 0.85;
+  }
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+.logoIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--mantine-radius-sm, 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mantine-color-primary-filled, var(--mantine-color-primary-5));
+}
+
+// ── Breadcrumbs ──
+
+.breadcrumbs {
+  margin-bottom: 6px;
+}
+
+@keyframes navIconSpark {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-1px) rotate(-4deg) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbarRail,
+  .navbarExpanded,
+  .railItem,
+  .expandedItem,
+  .expandedChild {
+    transition: none;
+  }
+
+  .railItem::after,
+  .expandedItem::after,
+  .expandedChild::after {
+    transition: none;
+  }
+
+  .railItemActive .navIcon,
+  .expandedItemActive .navIcon,
+  .expandedChildActive .navIcon {
+    animation: none;
+    filter: none;
+  }
+}
+
+// Focus and scroll-into-view stop a control at the viewport's bottom edge,
+// which is exactly under the floating assistant launcher; this makes them stop
+// above it. The room to scroll into comes from AppShell.Main's bottom padding.
+:global(html) {
+  scroll-padding-bottom: calc(var(--mantine-spacing-xl) * 4);
+}
+
+/* The hospital's emblem and name banner: the header's middle column, in the
+   flex flow, so the controls either side shrink rather than run under them. */
+.hospitalMarks {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: clamp(120px, 22vw, 280px);
+  overflow: hidden;
+  // Auto margins centre the marks in whatever gap the two sides leave.
+  margin-inline: auto;
+  height: 100%;
+  align-items: center;
+  pointer-events: none;
+}
+
+.tickerSlot {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  flex: 0 1 220px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+// Header controls keep their natural width; the ticker sets its own shrink inline.
+.headerRight > * {
+  flex-shrink: 0;
+}
+
+.headerRight > .tickerSlot {
+  flex-shrink: 1;
+}

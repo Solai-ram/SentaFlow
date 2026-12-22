@@ -1,0 +1,44 @@
+// Full-screen TV / waiting-area token display — no app chrome, large + airy.
+.display {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--mb-bg-canvas);
+}
+
+// Top bar: brand + module/department pickers + clock. Calm clinical primary, clean.
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 32px;
+  background: var(--mb-brand-emphasis);
+}
+
+.brand {
+  color: var(--mb-brand-on-emphasis) !important;
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+
+.clock {
+  min-width: 84px;
+  color: var(--mb-brand-on-emphasis) !important;
+  font-weight: 600;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+// Board area: scale the dashboard up for across-the-room legibility.
+.board {
+  flex: 1;
+  padding: 28px 40px 40px;
+
+  // Now-serving hero number — push much larger on the big screen.
+  :global(.mantine-Text-root) {
+    line-height: 1.12;
+  }
+}

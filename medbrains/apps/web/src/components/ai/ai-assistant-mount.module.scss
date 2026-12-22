@@ -1,0 +1,40 @@
+.fab {
+  // Position (edge + offset) is driven by useDraggableFab via inline style.
+  position: fixed;
+  // Just beneath the modal layer: above the page, but never over an open
+  // drawer or dialog, where it sat on top of their Save buttons. (The
+  // live-activity island stays above dialogs — it carries emergency codes.)
+  z-index: calc(var(--mantine-z-index-modal) - 1);
+  width: 60px;
+  height: 60px;
+  // Carbon: rounded-square, not a circle. Dual-mode --mb-brand-emphasis (blue in
+  // both light + dark) with a white crab.
+  border-radius: 16px;
+  background: var(--mb-brand-emphasis);
+  border: none;
+  box-shadow: var(--mb-float-shadow, var(--mantine-shadow-lg));
+  touch-action: none;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 120ms ease;
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+.drawerBody {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
